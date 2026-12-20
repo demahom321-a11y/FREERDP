@@ -140,6 +140,41 @@
                     }
                   },
                   "additionalProperties": true
+                },
+                "tools_list_response": {
+                  "type": "object",
+                  "properties": {
+                    "result_type": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "cache_scope": {
+                      "enum": [
+                        "public",
+                        "private",
+                        null
+                      ]
+                    },
+                    "ttl_ms": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0
+                    },
+                    "has_next_cursor": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "result_type",
+                    "cache_scope",
+                    "ttl_ms",
+                    "has_next_cursor"
+                  ],
+                  "additionalProperties": false
                 }
               }
             },
