@@ -89,9 +89,6 @@ def _context_blockers(baseline: dict[str, Any], candidate: dict[str, Any]) -> li
     ].lower() in {"unknown", "unspecified"}:
         blockers.append("server_build_unknown")
 
-    if not left["capture"]["catalog_complete"] or not right["capture"]["catalog_complete"]:
-        blockers.append("catalog_incomplete")
-
     return list(dict.fromkeys(blockers))
 
 
@@ -326,8 +323,20 @@ def compare_snapshots(
         uncertainty.append("client_versions_or_capabilities_differ")
     if left_context["authorization"] != right_context["authorization"]:
         uncertainty.append("authorization_contexts_are_not_equivalent")
-    if "catalog_incomplete" in blockers:
+    catalogs_complete = (
+        left_context["capture"]["catalog_complete"]
+        and right_context["capture"]["catalog_complete"]
+    )
+    if not catalogs_complete:
         uncertainty.append("one_or_both_tool_catalogs_are_incomplete")
+        _make_finding(
+            findings,
+            "MRC-EVIDENCE-006",
+            "warning",
+            "At least one tool catalog is incomplete. Conclusions about absent "
+            "tools are withheld, while evidence about tools present in both captures "
+            "can still be evaluated.",
+        )
     if blockers:
         uncertainty.extend(blockers)
 
