@@ -5,7 +5,7 @@ This catalog describes the first implemented comparison rules. Rule IDs are stab
 | Rule ID | Level | Meaning | Limitation |
 |---|---|---|---|
 | MRC-CONTEXT-001 | warning | Protocol revisions differ; do not attribute observed differences to the server release. | Does not establish which side is correct. |
-| MRC-CONTEXT-002 | warning | A comparability dimension differs or is incomplete. | User-supplied context may itself be inaccurate. |
+| MRC-CONTEXT-002 | warning | A comparability dimension differs or is incomplete. | User-supplied context may itself be inaccurate. |\n| MRC-CONTEXT-003 | warning | Protocol revision is malformed or unrecognized by this analyzer release. | A future protocol revision may be valid but not yet supported by this release. |\n| MRC-CONTEXT-004 | warning | Server build identity is unknown. | Cannot attribute changes to a specific server release. |
 | MRC-COMPAT-001 | error | A required consumer tool is absent from a complete candidate catalog. | Requires a complete consumer dependency profile. |
 | MRC-COMPAT-003 | error | A consumer input accepted by the baseline is rejected by the candidate. | Proves only the supplied input instance. |
 | MRC-EVIDENCE-001 | warning | A missing tool cannot be confirmed because a catalog is incomplete. | Does not prove the tool still exists. |
