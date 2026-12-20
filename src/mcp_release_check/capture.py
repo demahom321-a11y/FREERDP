@@ -133,7 +133,8 @@ def build_inspector_snapshot(
     if not protocol_is_known:
         warnings.append(
             "Protocol version is absent, malformed, or unsupported by this analyzer release; "
-            "comparability will be INDETERMINATE unless --protocol-version supplies a supported revision."
+            "comparability will be INDETERMINATE unless --protocol-version supplies "
+            "a supported revision."
         )
     if has_more_pages:
         warnings.append(
