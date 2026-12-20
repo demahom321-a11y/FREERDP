@@ -18,7 +18,7 @@ For a stdio server, pass the same reviewed command and arguments after --cli:
     npx @modelcontextprotocol/inspector --cli node build/index.js --protocol-era modern --method initialize --format json > inspector-initialize.json
     npx @modelcontextprotocol/inspector --cli node build/index.js --protocol-era modern --method tools/list --format json > inspector-tools.json
 
-Inspector's --format json writes one JSON envelope to stdout; the importer accepts its result object. The current importer supports stdio and Streamable HTTP (transport http). Legacy SSE transport is not yet supported by this adapter.
+Inspector's --format json writes one JSON envelope to stdout; the importer accepts its result object. When the negotiated protocol is 2026-07-28, the importer requires resultType, cacheScope (public/private), and a non-negative integer ttlMs. Older protocol snapshots remain importable without those modern fields. The current importer supports stdio and Streamable HTTP (transport http). Legacy SSE transport is not yet supported by this adapter.
 
 The two commands create separate Inspector connections. Keep the server build and all context dimensions stable between them. A stdio capture starts the supplied command; do not run an untrusted server command in a privileged environment.
 
@@ -56,7 +56,7 @@ The object is an operator-supplied record of the client configuration. It is not
 
 ## 3. Pagination and catalog completeness
 
-The importer checks for nextCursor in the imported tools/list response. When present, it marks the snapshot incomplete and warns that only one page was imported. It never infers that an omitted tool was deleted from an incomplete catalog.
+The importer checks for nextCursor in the imported tools/list response. It also retains resultType, cacheScope, and ttlMs as capture evidence; changes to these fields are reported as INDETERMINATE because cache runtime behavior is not analyzed. When present, it marks the snapshot incomplete and warns that only one page was imported. It never infers that an omitted tool was deleted from an incomplete catalog.
 
 Fetch all pages and create a normalized complete catalog before relying on tool-removal findings. The current importer intentionally does not silently follow cursors or make additional network requests.
 
