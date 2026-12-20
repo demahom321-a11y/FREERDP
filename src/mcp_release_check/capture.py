@@ -82,7 +82,49 @@ def build_inspector_snapshot(
         )
 
     next_cursor = tools_result.get("nextCursor")
+    if next_cursor is not None and not isinstance(next_cursor, str):
+        raise ValueError("tools-list nextCursor must be a string when present")
     has_more_pages = isinstance(next_cursor, str) and bool(next_cursor.strip())
+
+    result_type = tools_result.get("resultType")
+    cache_scope = tools_result.get("cacheScope")
+    ttl_ms = tools_result.get("ttlMs")
+    is_modern_protocol = protocol_version == "2026-07-28"
+
+    if result_type is not None and (
+        not isinstance(result_type, str) or not result_type.strip()
+    ):
+        raise ValueError("tools-list resultType must be a non-empty string")
+    if cache_scope is not None and cache_scope not in {"public", "private"}:
+        raise ValueError("tools-list cacheScope must be public or private")
+    if ttl_ms is not None and (
+        isinstance(ttl_ms, bool) or not isinstance(ttl_ms, int) or ttl_ms < 0
+    ):
+        raise ValueError("tools-list ttlMs must be a non-negative integer")
+
+    if is_modern_protocol:
+        missing_fields = [
+            field
+            for field, value in (
+                ("resultType", result_type),
+                ("cacheScope", cache_scope),
+                ("ttlMs", ttl_ms),
+            )
+            if value is None
+        ]
+        if missing_fields:
+            joined = ", ".join(missing_fields)
+            raise ValueError(
+                "MCP 2026-07-28 tools/list capture is missing required response "
+                f"metadata: {joined}"
+            )
+
+    tools_list_response = {
+        "result_type": result_type,
+        "cache_scope": cache_scope,
+        "ttl_ms": ttl_ms,
+        "has_next_cursor": has_more_pages,
+    }
 
     server_info = info_result.get("serverInfo")
     if not isinstance(server_info, dict):
@@ -202,6 +244,7 @@ def build_inspector_snapshot(
                     "source": "mcp-inspector-cli",
                     "collector_version": collector_version,
                     "requested_protocol_era": protocol_era,
+                    "tools_list_response": tools_list_response,
                     "artifacts": {
                         "tools_list_sha256": hashlib.sha256(tools_raw).hexdigest(),
                         "server_info_sha256": hashlib.sha256(info_raw).hexdigest(),
