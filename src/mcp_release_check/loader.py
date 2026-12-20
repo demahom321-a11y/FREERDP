@@ -107,7 +107,7 @@ def parse_snapshot(
 
     context = _require_mapping(document.get("context"), f"{source}.context")
     _require_text(context.get("server_identity"), f"{source}.context.server_identity")
-    server_version = _require_text(
+    _require_text(
         context.get("server_version"), f"{source}.context.server_version"
     )
 
