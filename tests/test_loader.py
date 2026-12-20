@@ -57,3 +57,18 @@ def test_duplicate_tool_names_are_rejected():
     document["tools"].append(document["tools"][0])
     with pytest.raises(ValueError, match="duplicate tool name"):
         parse_snapshot(document)
+
+
+def test_invalid_protocol_revision_is_preserved_as_unknown_evidence():
+    document = valid_document()
+    document["context"]["protocol_version"] = "not-a-protocol-date"
+    result = parse_snapshot(document)
+    assert result["protocol_version_valid"] is False
+    assert result["protocol_known"] is False
+
+
+def test_unknown_server_build_is_preserved_for_indeterminate_comparison():
+    document = valid_document()
+    document["context"]["server_version"] = "unknown"
+    result = parse_snapshot(document)
+    assert result["context"]["server_version"] == "unknown"
