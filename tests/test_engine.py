@@ -308,9 +308,7 @@ def test_tools_list_cache_metadata_change_is_indeterminate():
     report = compare_snapshots(baseline, candidate, profile())
 
     assert report.status == "INDETERMINATE"
-    finding = next(
-        item for item in report.findings if item.rule_id == "MRC-CHANGE-005"
-    )
+    finding = next(item for item in report.findings if item.rule_id == "MRC-CHANGE-005")
     assert finding.level == "warning"
     assert finding.evidence["baseline_response_metadata"]["cache_scope"] == "public"
     assert finding.evidence["candidate_response_metadata"]["cache_scope"] == "private"
