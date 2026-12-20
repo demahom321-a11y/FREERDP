@@ -5,11 +5,20 @@
         "name": "search",
         "inputSchema": {
           "type": "object",
-          "properties": {"query": {"type": "string"}},
-          "required": ["query"]
+          "properties": {
+            "query": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "query"
+          ]
         }
       }
     ],
-    "nextCursor": "page-2-token"
+    "nextCursor": "page-2-token",
+    "resultType": "complete",
+    "cacheScope": "private",
+    "ttlMs": 0
   }
 }
