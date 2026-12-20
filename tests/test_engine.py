@@ -163,3 +163,23 @@ def test_partial_catalog_does_not_hide_regression_in_common_observed_tool():
     assert report.status == "BREAKING"
     assert report.comparable is True
     assert any(item.rule_id == "MRC-EVIDENCE-006" for item in report.findings)
+
+
+def test_unknown_server_build_prevents_release_attribution():
+    baseline = snapshot()
+    candidate = snapshot(server_version="unknown")
+    report = compare_snapshots(baseline, candidate, profile())
+
+    assert report.status == "INDETERMINATE"
+    assert "server_build_unknown" in report.blockers
+    assert any(item.rule_id == "MRC-CONTEXT-004" for item in report.findings)
+
+
+def test_invalid_protocol_revision_is_indeterminate_not_parse_failure():
+    baseline = snapshot()
+    candidate = snapshot(protocol="not-a-date")
+    report = compare_snapshots(baseline, candidate, profile())
+
+    assert report.status == "INDETERMINATE"
+    assert "invalid_protocol_revision" in report.blockers
+    assert any(item.rule_id == "MRC-CONTEXT-003" for item in report.findings)
