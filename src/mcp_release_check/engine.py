@@ -65,7 +65,9 @@ def _context_blockers(baseline: dict[str, Any], candidate: dict[str, Any]) -> li
         blockers.append("server_identity_mismatch")
     if left["protocol_version"] != right["protocol_version"]:
         blockers.append("protocol_version_mismatch")
-    if not baseline["protocol_known"] or not candidate["protocol_known"]:
+    if not baseline["protocol_version_valid"] or not candidate["protocol_version_valid"]:
+        blockers.append("invalid_protocol_revision")
+    elif not baseline["protocol_known"] or not candidate["protocol_known"]:
         blockers.append("unknown_protocol_revision")
     if left["client"] != right["client"]:
         blockers.append("client_context_mismatch")
@@ -140,6 +142,33 @@ def compare_snapshots(
             baseline_protocol=left_context["protocol_version"],
             candidate_protocol=right_context["protocol_version"],
         )
+    for snapshot_name, snapshot in (("baseline", baseline), ("candidate", candidate)):
+        if not snapshot["protocol_version_valid"]:
+            _make_finding(
+                findings,
+                "MRC-CONTEXT-003",
+                "warning",
+                "The captured protocol revision is not a valid canonical YYYY-MM-DD value.",
+                snapshot=snapshot_name,
+                protocol_version=snapshot["context"]["protocol_version"],
+            )
+        elif not snapshot["protocol_known"]:
+            _make_finding(
+                findings,
+                "MRC-CONTEXT-003",
+                "warning",
+                "The captured protocol revision is not recognized by this analyzer release.",
+                snapshot=snapshot_name,
+                protocol_version=snapshot["context"]["protocol_version"],
+            )
+        if snapshot["context"]["server_version"].lower() in {"unknown", "unspecified"}:
+            _make_finding(
+                findings,
+                "MRC-CONTEXT-004",
+                "warning",
+                "The server build is unknown, so release-level attribution is not possible.",
+                snapshot=snapshot_name,
+            )
     for blocker in blockers:
         if blocker != "protocol_version_mismatch":
             _make_finding(
