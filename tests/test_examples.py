@@ -32,12 +32,8 @@ def test_published_json_schemas_are_valid_and_accept_examples():
     Draft202012Validator.check_schema(profile_schema)
 
     for name in ("baseline.snapshot.json", "candidate.snapshot.json"):
-        document = json.loads(
-            (ROOT / "examples" / name).read_text(encoding="utf-8")
-        )
+        document = json.loads((ROOT / "examples" / name).read_text(encoding="utf-8"))
         Draft202012Validator(snapshot_schema).validate(document)
 
-    profile = json.loads(
-        (ROOT / "examples/consumer-profile.json").read_text(encoding="utf-8")
-    )
+    profile = json.loads((ROOT / "examples/consumer-profile.json").read_text(encoding="utf-8"))
     Draft202012Validator(profile_schema).validate(profile)
