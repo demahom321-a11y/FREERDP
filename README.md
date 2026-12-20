@@ -74,7 +74,7 @@ Import the saved files locally:
       --protocol-era modern \
       --output snapshots/release-1.0.0.json
 
-The importer records source-file SHA-256 digests, client/server context, and collector metadata. Original capture time is null unless you supply --captured-at with a timezone-aware ISO 8601 timestamp; imported_at is recorded separately. It detects nextCursor and marks a catalog incomplete rather than inferring deletion. It supports stdio and Streamable HTTP, not legacy SSE yet.
+The importer records source-file SHA-256 digests, client/server context, collector metadata, and the tools/list result/cache metadata. For protocol 2026-07-28 it enforces required resultType, cacheScope, and ttlMs fields. Original capture time is null unless you supply --captured-at with a timezone-aware ISO 8601 timestamp; imported_at is recorded separately. It detects nextCursor and marks a catalog incomplete rather than inferring deletion. It supports stdio and Streamable HTTP, not legacy SSE yet.
 
 The importer does not execute Inspector, start a server or make network requests. Live collection is an explicit operator-run MCP Inspector CLI operation. See [the full capture guide](docs/inspector-import.md).
 
