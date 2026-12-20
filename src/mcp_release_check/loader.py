@@ -107,9 +107,7 @@ def parse_snapshot(
 
     context = _require_mapping(document.get("context"), f"{source}.context")
     _require_text(context.get("server_identity"), f"{source}.context.server_identity")
-    _require_text(
-        context.get("server_version"), f"{source}.context.server_version"
-    )
+    _require_text(context.get("server_version"), f"{source}.context.server_version")
 
     protocol_version = _require_text(
         context.get("protocol_version"), f"{source}.context.protocol_version"
@@ -167,8 +165,7 @@ def parse_snapshot(
         "tools": tools,
         "digest": digest,
         "source": source,
-        "protocol_known": protocol_version_valid
-        and protocol_version in KNOWN_PROTOCOL_VERSIONS,
+        "protocol_known": protocol_version_valid and protocol_version in KNOWN_PROTOCOL_VERSIONS,
         "protocol_version_valid": protocol_version_valid,
     }
 
