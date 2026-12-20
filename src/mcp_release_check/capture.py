@@ -55,8 +55,10 @@ TOOLS_LIST_PAGES_FORMAT = "mcp-release-check.tools-list-pages"
 def _bundle_member_path(base_directory: Path, value: Any, label: str) -> Path:
     """Resolve a bundle path without allowing absolute paths or directory escape."""
     relative = Path(_require_text(value, label))
-    if relative.is_absolute():
-        raise ValueError(f"{label} must be relative to the manifest directory")
+    if relative.is_absolute() or ".." in relative.parts:
+        raise ValueError(
+            f"{label} must be relative to the manifest directory without parent traversal"
+        )
     try:
         resolved = (base_directory / relative).resolve(strict=True)
     except OSError as exc:
