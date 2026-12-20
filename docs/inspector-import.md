@@ -116,6 +116,7 @@ An absent authorization fingerprint, unknown server build, malformed or unsuppor
 - It does not open network connections.
 - It validates every imported tool schema as JSON Schema Draft 2020-12.
 - External $ref and $dynamicRef retrieval remains disabled.
+- Manifest paths must be relative, may not contain parent-directory traversal, and symlinks must resolve inside the manifest directory.
 - Existing output files are not overwritten unless --force is explicitly supplied.
 
 The test fixtures in tests/fixtures/inspector/ are synthetic protocol-shaped samples, not captures from a live third-party server. Inspector CLI requires a supported Node.js runtime; consult its current CLI README for the supported Node versions.
