@@ -13,6 +13,7 @@ MCP Release Check is an early Alpha. This roadmap is an engineering plan, not a 
 - [x] Source artifact hashes and pagination completeness handling.
 - [x] Unit regression coverage for context mismatches and evidence gaps.
 - [x] Composite GitHub Action with a tested smoke workflow.
+- [x] End-to-end capture/import/verdict test using the official MCP Inspector CLI and a deterministic local stdio fixture.
 - [ ] Execute on a real public MCP server using a reviewed read-only context.
 - [ ] Validate the capture procedure with an independent maintainer.
 - [ ] Run the controlled mcpward comparison described in benchmark-protocol.md.

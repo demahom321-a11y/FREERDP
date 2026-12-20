@@ -66,3 +66,10 @@ Do not run a security scanner against production servers or invoke tools that ca
 - MCP Release Check: deterministic local regression cases are covered by unit tests. No third-party live-server capture or comparative runtime benchmark is claimed yet.
 
 The project should not claim superiority or uniqueness until a maintainer completes the controlled runtime comparison above.
+
+
+## Official Inspector CLI integration
+
+The CI workflow runs a controlled local stdio server through the official MCP Inspector CLI (pinned to v2.20.0). It captures initialize and tools/list separately for two server versions, imports both outputs, and verifies that a consumer input accepted by the baseline is rejected by the candidate.
+
+This is an executable integration test of Inspector output compatibility and the importer. It uses a synthetic local fixture, not a public third-party server, and is not the mcpward comparative benchmark.

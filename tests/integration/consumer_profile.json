@@ -1,0 +1,17 @@
+{
+  "consumer": "mcp-release-check-integration-client",
+  "required_tools": [
+    "search"
+  ],
+  "required_tools_complete": true,
+  "input_examples": [
+    {
+      "id": "search-minimal",
+      "tool": "search",
+      "input": {
+        "query": "contract evidence"
+      }
+    }
+  ],
+  "input_examples_complete": true
+}
