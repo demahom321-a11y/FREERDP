@@ -389,9 +389,7 @@ def test_multi_page_wire_import_rejects_duplicate_tools_across_pages(tmp_path):
     first = json.loads((tmp_path / "page-001-response.json").read_text(encoding="utf-8"))
     second = json.loads((tmp_path / "page-002-response.json").read_text(encoding="utf-8"))
     second["result"]["tools"] = first["result"]["tools"]
-    (tmp_path / "page-002-response.json").write_text(
-        json.dumps(second), encoding="utf-8"
-    )
+    (tmp_path / "page-002-response.json").write_text(json.dumps(second), encoding="utf-8")
 
     with pytest.raises(ValueError, match="duplicate tool name across"):
         build_pages_snapshot(pages_manifest_path=tmp_path / "manifest.json")
