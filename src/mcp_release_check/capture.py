@@ -89,8 +89,6 @@ def build_inspector_snapshot(
     result_type = tools_result.get("resultType")
     cache_scope = tools_result.get("cacheScope")
     ttl_ms = tools_result.get("ttlMs")
-    is_modern_protocol = protocol_version == "2026-07-28"
-
     if result_type is not None and (
         not isinstance(result_type, str) or not result_type.strip()
     ):
@@ -101,23 +99,6 @@ def build_inspector_snapshot(
         isinstance(ttl_ms, bool) or not isinstance(ttl_ms, int) or ttl_ms < 0
     ):
         raise ValueError("tools-list ttlMs must be a non-negative integer")
-
-    if is_modern_protocol:
-        missing_fields = [
-            field
-            for field, value in (
-                ("resultType", result_type),
-                ("cacheScope", cache_scope),
-                ("ttlMs", ttl_ms),
-            )
-            if value is None
-        ]
-        if missing_fields:
-            joined = ", ".join(missing_fields)
-            raise ValueError(
-                "MCP 2026-07-28 tools/list capture is missing required response "
-                f"metadata: {joined}"
-            )
 
     tools_list_response = {
         "result_type": result_type,
@@ -139,6 +120,24 @@ def build_inspector_snapshot(
         or info_result.get("protocol_version")
         or "unknown"
     )
+    is_modern_protocol = protocol_version == "2026-07-28"
+    if is_modern_protocol:
+        missing_fields = [
+            field
+            for field, value in (
+                ("resultType", result_type),
+                ("cacheScope", cache_scope),
+                ("ttlMs", ttl_ms),
+            )
+            if value is None
+        ]
+        if missing_fields:
+            joined = ", ".join(missing_fields)
+            raise ValueError(
+                "MCP 2026-07-28 tools/list capture is missing required response "
+                f"metadata: {joined}"
+            )
+
     server_name = server_info.get("name")
     if server_name is not None and not isinstance(server_name, str):
         server_name = None
