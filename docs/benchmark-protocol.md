@@ -32,6 +32,8 @@ This is a source audit, not an execution of mcpward. References:
 | D: incomplete catalog | Candidate tools/list response contains nextCursor and lacks a baseline tool | INDETERMINATE for removal | catalog_complete=false and no removal-as-break finding |
 | E: identical evidence | Equivalent contexts and unchanged tools | NO_BREAK_FOUND | Snapshot digests and empty/unchanged diff |
 | F: server capability delta | Server initialize capabilities differ while only tools/list is compared | INDETERMINATE | MRC-CHANGE-003 explains the unanalysed capability surface |
+| G: consumer dependency absent | A declared dependency is absent from both snapshots | INDETERMINATE | MRC-EVIDENCE-007 prevents a false no-break verdict |
+| H: non-attributable removal | A required tool is absent from candidate but protocol/auth/client context differs | INDETERMINATE | MRC-EVIDENCE-008 preserves the observation without release attribution |
 
 ## Running MCP Release Check cases
 

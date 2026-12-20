@@ -226,6 +226,18 @@ def compare_snapshots(
                 baseline_pointer=f"$.tools[{name!r}]",
                 candidate_pointer=None,
             )
+        elif catalogs_complete and is_required and blockers:
+            uncertainty.append(f"required_tool_removal_not_attributable_for_{name}")
+            _make_finding(
+                findings,
+                "MRC-EVIDENCE-008",
+                "warning",
+                "A required tool is absent from the candidate catalog, but capture "
+                "contexts are not comparable; this observation cannot be attributed "
+                "to the server release.",
+                tool=name,
+                blockers=blockers,
+            )
         elif not catalogs_complete:
             uncertainty.append(f"tool_removal_unverifiable_for_{name}")
             _make_finding(
@@ -264,6 +276,21 @@ def compare_snapshots(
             "A tool was added to the candidate catalog.",
             tool=name,
         )
+
+    absent_from_both = sorted(required_tools - set(baseline_tools) - set(candidate_tools))
+    for name in absent_from_both:
+        uncertainty.append(f"consumer_tool_not_observed_in_either_capture_{name}")
+        _make_finding(
+            findings,
+            "MRC-EVIDENCE-007",
+            "warning",
+            "The supplied consumer profile declares this tool as a dependency, but "
+            "the tool is absent from both observed catalogs; compatibility cannot be evaluated.",
+            tool=name,
+            baseline_catalog_complete=left_context["capture"]["catalog_complete"],
+            candidate_catalog_complete=right_context["capture"]["catalog_complete"],
+        )
+
 
     for name in sorted(set(baseline_tools) & set(candidate_tools)):
         old_tool = baseline_tools[name]

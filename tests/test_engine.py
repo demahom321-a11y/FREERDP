@@ -237,3 +237,34 @@ def test_client_capability_context_mismatch_prevents_release_attribution():
     report = compare_snapshots(baseline, candidate, profile())
     assert report.status == "INDETERMINATE"
     assert "client_context_mismatch" in report.blockers
+
+
+def test_required_tool_removal_with_mismatched_context_is_indeterminate():
+    baseline = snapshot()
+    candidate = snapshot(protocol="2025-11-25", server_version="1.1.0")
+    candidate["tools"] = {}
+
+    report = compare_snapshots(
+        baseline,
+        candidate,
+        profile(required=["search"], complete=True),
+    )
+
+    assert report.status == "INDETERMINATE"
+    assert "protocol_version_mismatch" in report.blockers
+    assert any(item.rule_id == "MRC-EVIDENCE-008" for item in report.findings)
+    assert not any(item.rule_id == "MRC-COMPAT-001" for item in report.findings)
+
+
+def test_consumer_tool_absent_from_both_catalogs_is_indeterminate():
+    baseline = snapshot()
+    candidate = snapshot(server_version="1.1.0")
+
+    report = compare_snapshots(
+        baseline,
+        candidate,
+        profile(required=["admin_only_tool"], complete=True),
+    )
+
+    assert report.status == "INDETERMINATE"
+    assert any(item.rule_id == "MRC-EVIDENCE-007" for item in report.findings)

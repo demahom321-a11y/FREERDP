@@ -16,6 +16,8 @@ This catalog describes the first implemented comparison rules. Rule IDs are stab
 | MRC-EVIDENCE-004 | note | A supplied input example was not accepted by the baseline. | It cannot serve as regression evidence. |
 | MRC-EVIDENCE-005 | warning | An input schema changed without consumer examples. | Compatibility remains unknown. |
 | MRC-EVIDENCE-006 | warning | One or both catalogs are incomplete; absence-based conclusions are withheld while common observed tools can still be evaluated. | Does not establish that the catalog contains every tool. |
+| MRC-EVIDENCE-007 | warning | A tool declared as a consumer dependency is absent from both observed catalogs. | It may be a profile mismatch or a capture/completeness issue; no release regression can be inferred. |
+| MRC-EVIDENCE-008 | warning | A required tool is absent from the candidate catalog but capture contexts differ. | The absence cannot be attributed to the server release. |
 | MRC-CHANGE-001 | note | A tool was added. | Additions are not automatically non-breaking for every consumer. |
 | MRC-CHANGE-002 | note | A declared input schema changed. | Raw schema change is not itself proof of a breaking input. |
 | MRC-CHANGE-003 | warning | Server-declared capabilities changed outside the compared tool-catalog scope. | Resource, prompt, and other capability impacts are not analyzed by this release. |

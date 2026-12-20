@@ -14,6 +14,7 @@ Initial public prototype of MCP Release Check.
 - Added bounded offline parsing, duplicate-key rejection, and external schema-reference rejection.
 - Added safe import of saved MCP Inspector CLI initialize/tools-list captures, provenance hashes, and pagination completeness handling.
 - Added source-level server capability delta reporting and consumer/context regression cases.
+- Added strict local JSON Schema reference resolution, rejection of non-standard JSON numbers, and explicit findings for non-attributable tool removals and missing consumer dependencies.
 - Added a source-level competitive landscape and explicit product-boundary decision.
 
 This is an experimental alpha. Snapshot format and finding semantics may change before 1.0. The release has not been published to PyPI and no Git tag has been created.

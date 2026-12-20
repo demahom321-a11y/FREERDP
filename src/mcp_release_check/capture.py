@@ -10,12 +10,18 @@ import hashlib
 import json
 import os
 import tempfile
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from mcp_release_check.loader import _read_json, _require_mapping, _require_text, parse_snapshot
+from mcp_release_check.loader import (
+    KNOWN_PROTOCOL_VERSIONS,
+    _read_json,
+    _require_mapping,
+    _require_text,
+    parse_snapshot,
+)
 
 
 def _unwrap_result(value: Any, label: str) -> dict[str, Any]:
@@ -116,10 +122,18 @@ def build_inspector_snapshot(
             "Server version was not present in the Inspector initialize output; "
             "release attribution will be INDETERMINATE unless --server-version is supplied."
         )
-    if protocol_version == "unknown":
+    try:
+        parsed_protocol_date = date.fromisoformat(str(protocol_version))
+        protocol_is_known = (
+            parsed_protocol_date.isoformat() == str(protocol_version)
+            and str(protocol_version) in KNOWN_PROTOCOL_VERSIONS
+        )
+    except ValueError:
+        protocol_is_known = False
+    if not protocol_is_known:
         warnings.append(
-            "Protocol version was not present in the Inspector initialize output; "
-            "comparability will be INDETERMINATE unless --protocol-version is supplied."
+            "Protocol version is absent, malformed, or unsupported by this analyzer release; "
+            "comparability will be INDETERMINATE unless --protocol-version supplies a supported revision."
         )
     if has_more_pages:
         warnings.append(

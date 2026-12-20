@@ -102,7 +102,7 @@ The completeness flags describe the coverage of the consumer profile supplied by
 
 - The comparison engine and Inspector importer operate on local files only. They do not connect to servers, invoke tools, execute commands, or make network requests. Live collection is an explicit, separate MCP Inspector CLI operation run by the operator.
 - JSON Schema Draft 2020-12 validation through the established jsonschema library.
-- External $ref and $dynamicRef retrieval is rejected; local fragment references are allowed.
+- External $ref and $dynamicRef retrieval is rejected; local fragment references must resolve within the supplied schema. Non-standard JSON constants and non-finite numbers are rejected.
 - Input files are size- and nesting-bounded.
 - No OAuth secrets, credentials, or telemetry.
 - Output-schema changes are reported as declaration changes, not runtime-output failures.

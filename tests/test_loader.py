@@ -72,3 +72,50 @@ def test_unknown_server_build_is_preserved_for_indeterminate_comparison():
     document["context"]["server_version"] = "unknown"
     result = parse_snapshot(document)
     assert result["context"]["server_version"] == "unknown"
+
+
+def test_local_schema_reference_must_resolve():
+    document = valid_document()
+    document["tools"][0]["inputSchema"]["properties"] = {
+        "query": {"$ref": "#/$defs/missing"}
+    }
+    with pytest.raises(ValueError, match="does not resolve"):
+        parse_snapshot(document)
+
+
+def test_valid_local_schema_reference_is_supported():
+    document = valid_document()
+    document["tools"][0]["inputSchema"] = {
+        "$defs": {"query": {"type": "string"}},
+        "type": "object",
+        "properties": {"query": {"$ref": "#/$defs/query"}},
+    }
+    result = parse_snapshot(document)
+    assert "hello" in result["tools"]
+
+
+def test_external_ref_like_value_inside_const_is_instance_data():
+    document = valid_document()
+    document["tools"][0]["inputSchema"]["const"] = {
+        "$ref": "https://example.invalid/is-instance-data"
+    }
+    result = parse_snapshot(document)
+    assert "hello" in result["tools"]
+
+
+def test_non_standard_json_constant_is_rejected(tmp_path):
+    from mcp_release_check.loader import load_snapshot
+
+    path = tmp_path / "nonstandard.json"
+    path.write_text('{"value": NaN}', encoding="utf-8")
+    with pytest.raises(ValueError, match="non-standard JSON constant"):
+        load_snapshot(path)
+
+
+def test_extreme_json_number_is_rejected(tmp_path):
+    from mcp_release_check.loader import load_snapshot
+
+    path = tmp_path / "overflow.json"
+    path.write_text('{"value": 1e999}', encoding="utf-8")
+    with pytest.raises(ValueError, match="non-finite JSON number"):
+        load_snapshot(path)

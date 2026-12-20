@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from datetime import date
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
@@ -37,6 +39,17 @@ def _check_depth(value: Any) -> None:
             stack.extend((item, depth + 1) for item in current)
 
 
+def _reject_json_constant(value: str) -> None:
+    raise ValueError(f"non-standard JSON constant {value!r} is not valid JSON")
+
+
+def _parse_finite_float(value: str) -> float:
+    parsed = float(value)
+    if not math.isfinite(parsed):
+        raise ValueError(f"non-finite JSON number {value!r} is not supported")
+    return parsed
+
+
 def _read_json(path: Path) -> tuple[Any, bytes]:
     raw = path.read_bytes()
     if len(raw) > MAX_DOCUMENT_BYTES:
@@ -46,8 +59,13 @@ def _read_json(path: Path) -> tuple[Any, bytes]:
     except UnicodeDecodeError as exc:
         raise ValueError(f"{path}: input must be UTF-8") from exc
     try:
-        value = json.loads(text, object_pairs_hook=_unique_object)
-    except (json.JSONDecodeError, ValueError) as exc:
+        value = json.loads(
+            text,
+            object_pairs_hook=_unique_object,
+            parse_constant=_reject_json_constant,
+            parse_float=_parse_finite_float,
+        )
+    except (json.JSONDecodeError, ValueError, RecursionError) as exc:
         raise ValueError(f"{path}: invalid JSON: {exc}") from exc
     _check_depth(value)
     return value, raw
@@ -65,23 +83,111 @@ def _require_text(value: Any, label: str) -> str:
     return value
 
 
-def _check_local_references(schema: Any, label: str) -> None:
-    stack = [schema]
+_SINGLE_SCHEMA_KEYWORDS = {
+    "additionalItems",
+    "additionalProperties",
+    "contains",
+    "contentSchema",
+    "else",
+    "if",
+    "items",
+    "not",
+    "propertyNames",
+    "then",
+    "unevaluatedItems",
+    "unevaluatedProperties",
+}
+_ARRAY_SCHEMA_KEYWORDS = {"allOf", "anyOf", "oneOf", "prefixItems"}
+_MAP_SCHEMA_KEYWORDS = {
+    "$defs",
+    "definitions",
+    "dependentSchemas",
+    "patternProperties",
+    "properties",
+}
+
+
+def _schema_nodes(root: dict[str, Any]) -> list[dict[str, Any]]:
+    """Walk only JSON Schema positions, not arbitrary instance data such as const/examples."""
+    nodes: list[dict[str, Any]] = []
+    stack = [root]
     while stack:
-        current = stack.pop()
-        if isinstance(current, dict):
-            for keyword in ("$ref", "$dynamicRef"):
-                reference = current.get(keyword)
-                if reference is not None and (
-                    not isinstance(reference, str) or not reference.startswith("#")
+        node = stack.pop()
+        if not isinstance(node, dict):
+            continue
+        nodes.append(node)
+        for keyword in _SINGLE_SCHEMA_KEYWORDS:
+            child = node.get(keyword)
+            if isinstance(child, dict):
+                stack.append(child)
+            elif keyword == "items" and isinstance(child, list):
+                stack.extend(item for item in child if isinstance(item, dict))
+        for keyword in _ARRAY_SCHEMA_KEYWORDS:
+            children = node.get(keyword)
+            if isinstance(children, list):
+                stack.extend(item for item in children if isinstance(item, dict))
+        for keyword in _MAP_SCHEMA_KEYWORDS:
+            children = node.get(keyword)
+            if isinstance(children, dict):
+                stack.extend(item for item in children.values() if isinstance(item, dict))
+        dependencies = node.get("dependencies")
+        if isinstance(dependencies, dict):
+            stack.extend(item for item in dependencies.values() if isinstance(item, dict))
+    return nodes
+
+
+def _resolve_local_reference(
+    nodes: list[dict[str, Any]], reference: str, label: str, keyword: str
+) -> None:
+    try:
+        fragment = unquote(reference[1:], errors="strict")
+    except UnicodeDecodeError as exc:
+        raise ValueError(f"{label}: malformed local {keyword} fragment") from exc
+    if not fragment:
+        return
+
+    if fragment.startswith("/"):
+        current: Any = nodes[0]
+        for raw_segment in fragment[1:].split("/"):
+            index = 0
+            while index < len(raw_segment):
+                if raw_segment[index] == "~" and (
+                    index + 1 >= len(raw_segment) or raw_segment[index + 1] not in "01"
                 ):
-                    raise ValueError(
-                        f"{label}: external {keyword} values are disabled; "
-                        "use a self-contained schema with local references"
-                    )
-            stack.extend(current.values())
-        elif isinstance(current, list):
-            stack.extend(current)
+                    raise ValueError(f"{label}: malformed JSON Pointer in local {keyword}")
+                index += 2 if raw_segment[index] == "~" else 1
+            segment = raw_segment.replace("~1", "/").replace("~0", "~")
+            if isinstance(current, dict) and segment in current:
+                current = current[segment]
+            elif isinstance(current, list) and segment.isdigit() and int(segment) < len(current):
+                current = current[int(segment)]
+            else:
+                raise ValueError(
+                    f"{label}: local {keyword} {reference!r} does not resolve"
+                )
+        return
+
+    if any(
+        node.get("$anchor") == fragment or node.get("$dynamicAnchor") == fragment
+        for node in nodes
+    ):
+        return
+    raise ValueError(f"{label}: local {keyword} {reference!r} does not resolve")
+
+
+def _check_local_references(schema: dict[str, Any], label: str) -> None:
+    nodes = _schema_nodes(schema)
+    for node in nodes:
+        for keyword in ("$ref", "$dynamicRef"):
+            reference = node.get(keyword)
+            if reference is None:
+                continue
+            if not isinstance(reference, str) or not reference.startswith("#"):
+                raise ValueError(
+                    f"{label}: external {keyword} values are disabled; "
+                    "use a self-contained schema with local references"
+                )
+            _resolve_local_reference(nodes, reference, label, keyword)
 
 
 def _validate_schema(schema: Any, label: str) -> None:

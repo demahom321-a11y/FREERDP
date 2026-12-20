@@ -68,7 +68,7 @@ A changed or removed outputSchema is reported as a declaration change. It is not
 
 ## Three-valued decision
 
-The result is BREAKING only when context is comparable and concrete breaking evidence exists. If capture contexts differ, evidence is incomplete, or a material change is not covered by consumer evidence, the result is INDETERMINATE. NO_BREAK_FOUND is limited to the analyzed scope.
+The result is BREAKING only when context is comparable and concrete breaking evidence exists. If a required tool is missing but the capture contexts differ, the report records the absence as non-attributable evidence rather than misclassifying it as a removal or an unused dependency. If a consumer dependency is absent from both snapshots, the report is INDETERMINATE. If capture contexts differ, evidence is incomplete, or a material change is not covered by consumer evidence, the result is INDETERMINATE. NO_BREAK_FOUND is limited to the analyzed scope.
 
 ## Resource and trust boundaries
 
@@ -76,7 +76,7 @@ The result is BREAKING only when context is comparable and concrete breaking evi
 - Maximum JSON nesting depth: 64.
 - Duplicate JSON keys are rejected.
 - JSON Schema Draft 2020-12 is validated with jsonschema.
-- External schema references are rejected; analysis never retrieves remote references.
+- External schema references are rejected; analysis never retrieves remote references. Local JSON Pointer and anchor references must resolve within the supplied schema.
 - Inputs are treated as untrusted data.
 - No subprocesses, tool execution, sockets, or automatic network lookups are part of the analyzer or Inspector importer. The separate Inspector CLI collection step is operator-run and outside this process.
 
