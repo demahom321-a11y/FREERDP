@@ -47,7 +47,7 @@ Python 3.11 or newer is required.
       examples/candidate.snapshot.json \
       --consumer-profile examples/consumer-profile.json
 
-The synthetic example intentionally adds a newly required customer_id. The consumer example was accepted by the baseline and is rejected by the candidate, so the expected verdict is BREAKING.
+The synthetic example intentionally adds a newly required customer_id. The consumer example was accepted by the baseline and is rejected by the candidate, so the expected verdict is BREAKING. Version 0.1.0 reads saved snapshots; it does not yet capture catalogs from live MCP servers. Capture remains a separate, explicit input-provenance step.
 
 Machine-readable reports:
 
