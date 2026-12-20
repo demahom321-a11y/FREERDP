@@ -17,7 +17,7 @@ A tool catalog is observed through a particular protocol revision, client, trans
 
 The MCP 2026-07-28 revision uses per-request protocol metadata and a stateless core; earlier revisions use the legacy initialization model. A dual-era implementation may expose different behavior depending on which protocol era the client uses. MCP tool definitions may also declare outputSchema, while tool results may carry structuredContent. Those are related contract surfaces, but an observed difference must be interpreted in its capture context.
 
-This project therefore keeps protocol/client context and the observed contract separate. A mismatch in context produces an INDETERMINATE result rather than an invented server regression.
+This project therefore keeps protocol/client context and the observed contract separate. A mismatch in context produces an INDETERMINATE result rather than an invented server regression. Unknown server build labels and unknown or malformed protocol revision strings are retained in the report as evidence gaps.
 
 References:
 - [MCP 2026-07-28 specification announcement](https://blog.modelcontextprotocol.io/posts/2026-07-28/)
