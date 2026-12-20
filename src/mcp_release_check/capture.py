@@ -1,0 +1,216 @@
+"""Safe import of saved MCP Inspector CLI JSON envelopes.
+
+This module never starts a process, opens a socket, or invokes an MCP tool. It turns
+two user-supplied Inspector outputs (initialize + tools/list) into a versioned snapshot.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
+
+from mcp_release_check.loader import _read_json, _require_mapping, _require_text, parse_snapshot
+
+
+def _unwrap_result(value: Any, label: str) -> dict[str, Any]:
+    current = _require_mapping(value, label)
+    for _ in range(3):
+        nested = current.get("result")
+        if not isinstance(nested, dict):
+            break
+        current = nested
+    return current
+
+
+def _safe_identity(value: str) -> str:
+    identity = _require_text(value, "server_identity").strip()
+    parsed = urlsplit(identity)
+    if parsed.scheme in {"http", "https"} and (
+        parsed.username or parsed.password or parsed.query or parsed.fragment
+    ):
+        raise ValueError(
+            "server_identity must not contain credentials, query parameters, or fragments"
+        )
+    return identity
+
+
+def _canonical_json_argument(value: str, label: str) -> dict[str, Any]:
+    try:
+        parsed = json.loads(value)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{label} must be valid JSON: {exc.msg}") from exc
+    if not isinstance(parsed, dict):
+        raise ValueError(f"{label} must be a JSON object")
+    return parsed
+
+
+def build_inspector_snapshot(
+    *,
+    tools_path: str | Path,
+    server_info_path: str | Path,
+    server_identity: str,
+    transport: str,
+    client_version: str,
+    authorization_profile: str,
+    client_capabilities: dict[str, Any] | None = None,
+    authorization_fingerprint: str | None = None,
+    server_version_override: str | None = None,
+    protocol_version_override: str | None = None,
+    inspector_version: str = "unknown",
+    protocol_era: str = "auto",
+) -> tuple[dict[str, Any], list[str]]:
+    """Build and validate a snapshot from saved Inspector JSON output files."""
+    if transport not in {"stdio", "http"}:
+        raise ValueError("transport must be stdio or http")
+    if protocol_era not in {"legacy", "modern", "auto"}:
+        raise ValueError("protocol_era must be legacy, modern, or auto")
+
+    tools_value, tools_raw = _read_json(Path(tools_path))
+    info_value, info_raw = _read_json(Path(server_info_path))
+    tools_result = _unwrap_result(tools_value, "tools-list capture")
+    info_result = _unwrap_result(info_value, "server-info capture")
+
+    tools = tools_result.get("tools")
+    if not isinstance(tools, list):
+        raise ValueError(
+            "tools-list capture must contain result.tools as an array; "
+            "use Inspector --method tools/list --format json"
+        )
+
+    next_cursor = tools_result.get("nextCursor")
+    has_more_pages = isinstance(next_cursor, str) and bool(next_cursor.strip())
+
+    server_info = info_result.get("serverInfo")
+    if not isinstance(server_info, dict):
+        server_info = info_result.get("server_info")
+    if not isinstance(server_info, dict):
+        server_info = {}
+
+    server_version = server_version_override or server_info.get("version") or "unknown"
+    protocol_version = (
+        protocol_version_override
+        or info_result.get("protocolVersion")
+        or info_result.get("protocol_version")
+        or "unknown"
+    )
+    server_name = server_info.get("name")
+    if server_name is not None and not isinstance(server_name, str):
+        server_name = None
+
+    capabilities = info_result.get("capabilities")
+    if not isinstance(capabilities, dict):
+        capabilities = {}
+
+    auth_profile = _require_text(authorization_profile, "authorization_profile")
+    client_version = _require_text(client_version, "client_version")
+    inspector_version = _require_text(inspector_version, "inspector_version")
+    if authorization_fingerprint is not None:
+        authorization_fingerprint = _require_text(
+            authorization_fingerprint, "authorization_fingerprint"
+        )
+
+    warnings: list[str] = []
+    if server_version == "unknown":
+        warnings.append(
+            "Server version was not present in the Inspector initialize output; "
+            "release attribution will be INDETERMINATE unless --server-version is supplied."
+        )
+    if protocol_version == "unknown":
+        warnings.append(
+            "Protocol version was not present in the Inspector initialize output; "
+            "comparability will be INDETERMINATE unless --protocol-version is supplied."
+        )
+    if has_more_pages:
+        warnings.append(
+            "Inspector tools/list output contains nextCursor. Only the captured page was "
+            "imported and catalog_complete is false; fetch every page before claiming "
+            "a complete catalog."
+        )
+    if client_capabilities is None:
+        client_capabilities = {}
+        warnings.append(
+            "Client capabilities defaulted to an empty object. Confirm this matches the "
+            "Inspector client configuration before relying on context comparability."
+        )
+
+    captured_at = datetime.now(timezone.utc).isoformat(timespec="seconds").replace(
+        "+00:00", "Z"
+    )
+    document = {
+        "schema_version": 1,
+        "context": {
+            "server_identity": _safe_identity(server_identity),
+            "server_name": server_name,
+            "server_version": _require_text(str(server_version), "server_version"),
+            "protocol_version": _require_text(str(protocol_version), "protocol_version"),
+            "client": {
+                "name": "MCP Inspector CLI",
+                "version": client_version,
+                "capabilities": client_capabilities,
+            },
+            "transport": transport,
+            "authorization": {
+                "profile_id": auth_profile,
+                "fingerprint": authorization_fingerprint,
+            },
+            "capture": {
+                "layer": "sdk",
+                "catalog_complete": not has_more_pages,
+                "captured_at": captured_at,
+                "provenance": {
+                    "source": "mcp-inspector-cli",
+                    "collector_version": inspector_version,
+                    "requested_protocol_era": protocol_era,
+                    "artifacts": {
+                        "tools_list_sha256": hashlib.sha256(tools_raw).hexdigest(),
+                        "server_info_sha256": hashlib.sha256(info_raw).hexdigest(),
+                    },
+                },
+            },
+        },
+        "tools": tools,
+    }
+
+    # Validate exactly the object that will be written, using the same rules as compare.
+    parse_snapshot(document, source="Inspector import")
+    return document, warnings
+
+
+def write_snapshot(
+    document: dict[str, Any], output_path: str | Path, *, overwrite: bool = False
+) -> Path:
+    """Write a snapshot atomically; refuse accidental replacement by default."""
+    destination = Path(output_path)
+    if destination.exists() and not overwrite:
+        raise FileExistsError(
+            f"{destination} already exists; choose another path or pass --force to replace it"
+        )
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    payload = json.dumps(document, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+
+    fd, temporary_name = tempfile.mkstemp(
+        prefix=f".{destination.name}.", suffix=".tmp", dir=destination.parent
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+        if destination.exists() and not overwrite:
+            raise FileExistsError(
+                f"{destination} appeared during import; refusing to replace it"
+            )
+        os.replace(temporary_name, destination)
+    except Exception:
+        try:
+            os.unlink(temporary_name)
+        except FileNotFoundError:
+            pass
+        raise
+    return destination
