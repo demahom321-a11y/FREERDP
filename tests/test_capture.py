@@ -1,0 +1,103 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from mcp_release_check.capture import build_inspector_snapshot, write_snapshot
+from mcp_release_check.loader import load_snapshot
+
+
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURES = ROOT / "tests" / "fixtures" / "inspector"
+
+
+def build_snapshot(tools_name="tools-list.json", **overrides):
+    args = {
+        "tools_path": FIXTURES / tools_name,
+        "server_info_path": FIXTURES / "initialize.json",
+        "server_identity": "fixture://search-server",
+        "transport": "stdio",
+        "client_version": "0.20.0",
+        "authorization_profile": "fixture-public",
+        "client_capabilities": {},
+        "authorization_fingerprint": "sha256:fixture-profile",
+        "inspector_version": "0.20.0",
+        "protocol_era": "modern",
+    }
+    args.update(overrides)
+    return build_inspector_snapshot(**args)
+
+
+def test_importer_converts_inspector_envelopes_to_valid_snapshot():
+    document, warnings = build_snapshot()
+
+    assert warnings == []
+    assert document["context"]["server_identity"] == "fixture://search-server"
+    assert document["context"]["server_version"] == "1.2.3"
+    assert document["context"]["protocol_version"] == "2026-07-28"
+    assert document["context"]["client"]["name"] == "MCP Inspector CLI"
+    assert document["context"]["capture"]["layer"] == "sdk"
+    assert document["context"]["capture"]["catalog_complete"] is True
+    assert document["context"]["capture"]["provenance"]["source"] == "mcp-inspector-cli"
+    assert "search" in {tool["name"] for tool in document["tools"]}
+
+
+def test_importer_records_source_hashes_without_copying_raw_envelopes():
+    document, _ = build_snapshot()
+    artifacts = document["context"]["capture"]["provenance"]["artifacts"]
+
+    assert len(artifacts["tools_list_sha256"]) == 64
+    assert len(artifacts["server_info_sha256"]) == 64
+    assert "Authorization" not in json.dumps(document)
+
+
+def test_importer_marks_pagination_as_incomplete():
+    document, warnings = build_snapshot("tools-list-paginated.json")
+
+    assert document["context"]["capture"]["catalog_complete"] is False
+    assert any("nextCursor" in warning for warning in warnings)
+
+
+def test_importer_preserves_unknown_protocol_and_server_version_as_evidence_gaps():
+    document, warnings = build_snapshot(
+        server_version_override="unknown",
+        protocol_version_override="future-protocol",
+    )
+
+    assert document["context"]["server_version"] == "unknown"
+    assert document["context"]["protocol_version"] == "future-protocol"
+    assert any("Server version" in warning for warning in warnings)
+    assert any("Protocol version" in warning for warning in warnings)
+
+
+def test_importer_rejects_identity_with_query_or_credentials():
+    with pytest.raises(ValueError, match="must not contain credentials"):
+        build_snapshot(server_identity="https://example.test/mcp?token=secret")
+
+
+def test_importer_rejects_non_object_client_capabilities():
+    with pytest.raises(ValueError, match="client.capabilities"):
+        build_snapshot(client_capabilities=[])
+
+
+def test_write_snapshot_refuses_to_replace_without_force(tmp_path):
+    document, _ = build_snapshot()
+    output = tmp_path / "baseline.snapshot.json"
+    write_snapshot(document, output)
+
+    with pytest.raises(FileExistsError, match="already exists"):
+        write_snapshot(document, output)
+
+    write_snapshot(document, output, overwrite=True)
+    parsed = load_snapshot(output)
+    assert parsed["context"]["server_version"] == "1.2.3"
+
+
+def test_write_snapshot_creates_missing_parent_directories(tmp_path):
+    document, _ = build_snapshot()
+    output = tmp_path / "nested" / "captures" / "snapshot.json"
+
+    write_snapshot(document, output)
+
+    assert output.exists()
+    assert load_snapshot(output)["tools"]["search"]["name"] == "search"

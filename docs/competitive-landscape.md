@@ -1,0 +1,69 @@
+# Competitive landscape and product boundary
+
+**Research snapshot: 2026-12-20.** This is a source-level feature audit, not a benchmark run of every competitor. Product behavior and upstream repositories can change; re-check the linked sources before publishing comparison claims.
+
+## Closest projects
+
+| Project | Verified capability | Relationship to MCP Release Check |
+|---|---|---|
+| [mcpward by TsvetanG2](https://github.com/TsvetanG2/mcpward) | Black-box MCP server capture, baseline lockfile, drift classification, schema and description changes, output sampling, security checks, behavioral suites, latency budgets, JUnit/SARIF. Its current package manifest identifies 1.3.0 and Node.js 22+. | The closest direct competitor. Do not rebuild its scanner, schema-diff engine, security rules, or baseline command. Its drift check emits an authorization-context warning when both fingerprints differ, then continues to diff the captured surfaces. MCP Release Check's proposed distinction is a release-attribution gate across protocol, client, transport, authorization and capture context, plus consumer-specific evidence. |
+| [Official MCP Inspector](https://github.com/modelcontextprotocol/inspector) | Web, CLI and TUI clients; CLI JSON output for initialize and tools/list; protocol-era selection; schema portability checks with strict mode. | Use it as the trusted capture adapter. It is a developer inspector and capture client, not the consumer-specific release verdict engine described here. |
+| [Official MCP Conformance](https://github.com/modelcontextprotocol/conformance) | Scenario-based client/server tests; supports dated protocol revisions including 2025-11-25 and 2026-07-28; captures protocol interactions and validates wire JSON Schema by negotiated revision. | Use it for protocol conformance. It is complementary to snapshot-to-snapshot release impact analysis. |
+| [subsumes](https://pypi.org/project/subsumes/) | JSON Schema language inclusion for Python, returning Yes, No with a counterexample, or Unknown. Its current PyPI description marks it beta and requires Python 3.12+. | A promising optional schema-inclusion oracle, not a replacement for capture-context comparability or consumer evidence. Defer integration until compatibility, supported dialects and deterministic behavior are tested. |
+| [methodify/mcpward](https://github.com/methodify/mcpward) | Rust auth-first MCP resource-server middleware for OAuth 2.1, authorization and downstream OBO. | Similar name, different product category. It is not the drift-testing competitor. |
+
+## Direct source observations
+
+### mcpward
+
+The src/checks/drift.ts implementation:
+1. loads the baseline;
+2. captures the current surface;
+3. compares authorization fingerprints;
+4. adds a warning on fingerprint mismatch;
+5. continues to call diffSurfaces(baseline, current).
+
+Its surface capture records protocol version, server capabilities, tools, server identity/version, target identity, auth fingerprint and environment metadata. The current ServerSurface does not model an equivalent client SDK capability/version tuple to the one this project records.
+
+This means mcpward already addresses baseline drift and auth-scope awareness, but its current auth mismatch behavior is advisory, not a hard comparability gate. MCP Release Check must not claim uniqueness for detecting auth mismatch; the distinction is what the system does with that mismatch.
+
+Sources:
+- [mcpward drift check](https://github.com/TsvetanG2/mcpward/blob/main/src/checks/drift.ts)
+- [mcpward surface capture](https://github.com/TsvetanG2/mcpward/blob/main/src/surface/capture.ts)
+- [mcpward surface types](https://github.com/TsvetanG2/mcpward/blob/main/src/surface/types.ts)
+- [mcpward schema/drift rules](https://github.com/TsvetanG2/mcpward/blob/main/docs/rules.md)
+
+### MCP Inspector and Conformance
+
+Inspector is now more than a browser debugger: its CLI supports protocol-era legacy/auto/modern, initialize, tools/list, JSON output, and a strict schema portability gate. It should be reused rather than duplicated.
+
+The official conformance framework covers clients and servers, version-scoped suites, protocol message capture, and wire-schema checks. It is not a consumer release baseline comparator. The product should integrate with, not compete with, these upstream test suites.
+
+Sources:
+- [Inspector CLI](https://github.com/modelcontextprotocol/inspector/blob/main/clients/cli/README.md)
+- [Inspector protocol configuration](https://github.com/modelcontextprotocol/inspector/blob/main/docs/mcp-server-configuration.md)
+- [Conformance framework](https://github.com/modelcontextprotocol/conformance)
+- [Conformance SDK integration](https://github.com/modelcontextprotocol/conformance/blob/main/SDK_INTEGRATION.md)
+
+## Product decision
+
+**Conditional GO for a narrowly defined evidence gate; NO-GO for a second generic MCP drift scanner.**
+
+MCP Release Check should do four things well:
+1. import a saved Inspector capture without executing servers itself;
+2. preserve the source artifact digests and capture context;
+3. gate release attribution when the context is not comparable;
+4. evaluate declared consumer dependencies and concrete input examples with reproducible evidence.
+
+It should not add general MCP security scanning, arbitrary live tool execution, a competing protocol conformance suite, or its own schema engine.
+
+## Required empirical proof
+
+Before describing the project as superior or uniquely useful, maintainers must:
+- run the same paired snapshots through MCP Release Check and mcpward;
+- demonstrate at least one context mismatch where mcpward warns and continues diffing while MCP Release Check returns INDETERMINATE;
+- demonstrate a matched-context consumer input regression with a concrete rejected instance;
+- test pagination truncation and unknown protocol revisions;
+- record actual false positives/false negatives and versions/commits used.
+
+The source-level audit above is not a substitute for these executable comparisons.

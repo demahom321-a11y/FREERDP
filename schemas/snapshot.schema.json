@@ -4,46 +4,148 @@
   "title": "MCP Release Check Snapshot",
   "description": "A locally captured MCP server tool catalog and the context in which it was observed.",
   "type": "object",
-  "required": ["schema_version", "context", "tools"],
+  "required": [
+    "schema_version",
+    "context",
+    "tools"
+  ],
   "properties": {
-    "schema_version": {"const": 1},
+    "schema_version": {
+      "const": 1
+    },
     "context": {
       "type": "object",
-      "required": ["server_identity", "server_version", "protocol_version", "client", "transport", "authorization", "capture"],
+      "required": [
+        "server_identity",
+        "server_version",
+        "protocol_version",
+        "client",
+        "transport",
+        "authorization",
+        "capture"
+      ],
       "properties": {
-        "server_identity": {"type": "string", "minLength": 1},
-        "server_version": {"type": "string", "minLength": 1},
-        "protocol_version": {"type": "string", "minLength": 1},
+        "server_identity": {
+          "type": "string",
+          "minLength": 1
+        },
+        "server_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "protocol_version": {
+          "type": "string",
+          "minLength": 1
+        },
         "client": {
           "type": "object",
-          "required": ["name", "version", "capabilities"],
+          "required": [
+            "name",
+            "version",
+            "capabilities"
+          ],
           "properties": {
-            "name": {"type": "string", "minLength": 1},
-            "version": {"type": "string", "minLength": 1},
-            "capabilities": {"type": "object"}
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "capabilities": {
+              "type": "object"
+            }
           },
           "additionalProperties": true
         },
-        "transport": {"type": "string", "minLength": 1},
+        "transport": {
+          "type": "string",
+          "minLength": 1
+        },
         "authorization": {
           "type": "object",
-          "required": ["profile_id"],
+          "required": [
+            "profile_id"
+          ],
           "properties": {
-            "profile_id": {"type": "string", "minLength": 1},
-            "fingerprint": {"type": ["string", "null"], "minLength": 1}
+            "profile_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "fingerprint": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1
+            }
           },
           "additionalProperties": true
         },
         "capture": {
           "type": "object",
-          "required": ["layer", "catalog_complete"],
+          "required": [
+            "layer",
+            "catalog_complete"
+          ],
           "properties": {
-            "layer": {"enum": ["wire", "sdk", "manual"]},
-            "catalog_complete": {"type": "boolean"},
-            "captured_at": {"type": "string"},
-            "notes": {"type": "string"}
+            "layer": {
+              "enum": [
+                "wire",
+                "sdk",
+                "manual"
+              ]
+            },
+            "catalog_complete": {
+              "type": "boolean"
+            },
+            "captured_at": {
+              "type": "string"
+            },
+            "notes": {
+              "type": "string"
+            },
+            "provenance": {
+              "type": "object",
+              "description": "Local source and collector provenance for imported capture artifacts.",
+              "additionalProperties": true,
+              "properties": {
+                "source": {
+                  "type": "string"
+                },
+                "collector_version": {
+                  "type": "string"
+                },
+                "requested_protocol_era": {
+                  "enum": [
+                    "legacy",
+                    "modern",
+                    "auto"
+                  ]
+                },
+                "artifacts": {
+                  "type": "object",
+                  "properties": {
+                    "tools_list_sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "server_info_sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    }
+                  },
+                  "additionalProperties": true
+                }
+              }
+            }
           },
           "additionalProperties": true
+        },
+        "server_name": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": true
@@ -52,13 +154,30 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["name", "inputSchema"],
+        "required": [
+          "name",
+          "inputSchema"
+        ],
         "properties": {
-          "name": {"type": "string", "minLength": 1},
-          "description": {"type": "string"},
-          "inputSchema": {"type": "object"},
-          "outputSchema": {"type": ["object", "null"]},
-          "annotations": {"type": "object"}
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string"
+          },
+          "inputSchema": {
+            "type": "object"
+          },
+          "outputSchema": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "annotations": {
+            "type": "object"
+          }
         },
         "additionalProperties": true
       }

@@ -1,0 +1,72 @@
+# Importing MCP Inspector captures
+
+MCP Release Check does not connect to servers or launch server commands. For live capture, it delegates protocol interaction to the official MCP Inspector CLI, then imports the two saved JSON outputs locally.
+
+The Inspector CLI supports machine-readable JSON output for initialize and tools/list, and an explicit protocol-era setting. See the [official CLI documentation](https://github.com/modelcontextprotocol/inspector/blob/main/clients/cli/README.md).
+
+## 1. Capture the server metadata and tool list
+
+Use the same server target, configuration, transport, authorization profile, Inspector version, and protocol-era setting for both commands. The examples below request the modern 2026-07-28 protocol era.
+
+For an HTTP server:
+
+    mcp-inspector --cli --server-url "$MCP_SERVER_URL" --transport http --protocol-era modern --method initialize --format json > inspector-initialize.json
+    mcp-inspector --cli --server-url "$MCP_SERVER_URL" --transport http --protocol-era modern --method tools/list --format json > inspector-tools.json
+
+For a stdio server, substitute the same reviewed command and arguments for the server URL. Remember that a stdio capture starts the supplied command. Do not run an untrusted server command in a privileged environment.
+
+Do not put access tokens in command-line arguments, saved JSON files, or this repository. Use the Inspector's supported secure configuration and stored-auth mechanisms. The two commands start separate Inspector connections, so only compare the resulting snapshots when the server build and capture context remained stable between them.
+
+## 2. Import both saved outputs
+
+    mcp-release-check import-inspector \
+      inspector-tools.json \
+      inspector-initialize.json \
+      --server-identity "https://example.test/mcp" \
+      --transport http \
+      --client-version "YOUR_INSPECTOR_VERSION" \
+      --authorization-profile "production-read-only" \
+      --authorization-fingerprint "sha256:YOUR_NON_SECRET_CONTEXT_FINGERPRINT" \
+      --protocol-era modern \
+      --output snapshots/release-1.0.0.json
+
+The importer records:
+- the server name/version and negotiated protocol revision reported by Inspector;
+- the server identity and transport supplied by the operator;
+- the Inspector client version and declared capabilities supplied to the importer;
+- the authorization profile label and optional non-secret fingerprint;
+- hashes of both source capture files, capture timestamp, and the Inspector collector version.
+
+The importer does not store raw headers, OAuth tokens, cookies, or source JSON envelopes. Do not put secret material into the server identity, profile label, or fingerprint.
+
+The client capability object defaults to empty and emits a warning. Supply a JSON object explicitly when the Inspector run advertised additional capabilities:
+
+    --client-capabilities-json '{"experimental": {"someCapability": true}}'
+
+The object is an operator-supplied record of the client configuration. It is not proof of what the server actually observed.
+
+## 3. Pagination and catalog completeness
+
+The importer checks for nextCursor in the imported tools/list response. When present, it marks the snapshot incomplete and warns that only one page was imported. It never infers that an omitted tool was deleted from an incomplete catalog.
+
+Fetch all pages and create a normalized complete catalog before relying on tool-removal findings. The current importer intentionally does not silently follow cursors or make additional network requests.
+
+## 4. Compare releases
+
+    mcp-release-check compare \
+      snapshots/release-1.0.0.json \
+      snapshots/release-1.1.0.json \
+      --consumer-profile consumer-profile.json
+
+An absent authorization fingerprint, unknown server build, malformed or unsupported protocol revision, or different client context will prevent release attribution and produce an INDETERMINATE result. That is intentional: add verified metadata and re-capture rather than overriding the evidence gate.
+
+## Importer safety boundary
+
+- The importer reads local files only.
+- It does not execute the Inspector binary.
+- It does not open network connections.
+- It validates every imported tool schema as JSON Schema Draft 2020-12.
+- External $ref and $dynamicRef retrieval remains disabled.
+- Existing output files are not overwritten unless --force is explicitly supplied.
+
+The test fixtures in tests/fixtures/inspector/ are synthetic protocol-shaped samples, not captures from a live third-party server.

@@ -1,0 +1,15 @@
+{
+  "result": {
+    "tools": [
+      {
+        "name": "search",
+        "inputSchema": {
+          "type": "object",
+          "properties": {"query": {"type": "string"}},
+          "required": ["query"]
+        }
+      }
+    ],
+    "nextCursor": "page-2-token"
+  }
+}

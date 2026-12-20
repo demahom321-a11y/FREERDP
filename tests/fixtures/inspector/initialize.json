@@ -1,0 +1,12 @@
+{
+  "result": {
+    "serverInfo": {
+      "name": "fixture-search-server",
+      "version": "1.2.3"
+    },
+    "protocolVersion": "2026-07-28",
+    "capabilities": {
+      "tools": {}
+    }
+  }
+}

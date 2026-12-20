@@ -47,7 +47,7 @@ Python 3.11 or newer is required.
       examples/candidate.snapshot.json \
       --consumer-profile examples/consumer-profile.json
 
-The synthetic example intentionally adds a newly required customer_id. The consumer example was accepted by the baseline and is rejected by the candidate, so the expected verdict is BREAKING. Version 0.1.0 reads saved snapshots; it does not yet capture catalogs from live MCP servers. Capture remains a separate, explicit input-provenance step.
+The synthetic example intentionally adds a newly required customer_id. The consumer example was accepted by the baseline and is rejected by the candidate, so the expected verdict is BREAKING. The project imports saved MCP Inspector CLI captures; it does not itself connect to servers or launch their commands.
 
 Machine-readable reports:
 
@@ -99,7 +99,7 @@ The completeness flags describe the coverage of the consumer profile supplied by
 
 ## Safety and scope boundaries
 
-- Local files only. No server connections, tool invocations, or network requests.
+- The comparison engine and Inspector importer operate on local files only. They do not connect to servers, invoke tools, execute commands, or make network requests. Live collection is an explicit, separate MCP Inspector CLI operation run by the operator.
 - JSON Schema Draft 2020-12 validation through the established jsonschema library.
 - External $ref and $dynamicRef retrieval is rejected; local fragment references are allowed.
 - Input files are size- and nesting-bounded.
@@ -114,7 +114,7 @@ The completeness flags describe the coverage of the consumer profile supplied by
     ruff format --check .
     pytest
 
-See Architecture, Protocol context, Rule catalog, the [GitHub Action guide](docs/github-action.md), and Contributing. Reusable action metadata is defined in action.yml.
+See [Architecture](docs/architecture.md), [Protocol context](docs/protocol-context.md), [Rule catalog](docs/rule-catalog.md), [Inspector import](docs/inspector-import.md), [Competitive landscape](docs/competitive-landscape.md), the [GitHub Action guide](docs/github-action.md), and [Contributing](CONTRIBUTING.md). Reusable action metadata is defined in action.yml.
 
 ## Project history
 
@@ -123,3 +123,23 @@ The repository was previously named FREERDP and contained a minimal, unrelated R
 ## License
 
 MIT. See LICENSE.
+
+
+## Import a saved MCP Inspector capture
+
+Use the official MCP Inspector CLI to save initialize and tools/list JSON outputs, then import them locally:
+
+    mcp-release-check import-inspector \
+      inspector-tools.json \
+      inspector-initialize.json \
+      --server-identity "https://example.test/mcp" \
+      --transport http \
+      --client-version "YOUR_INSPECTOR_VERSION" \
+      --authorization-profile "production-read-only" \
+      --authorization-fingerprint "sha256:NON_SECRET_CONTEXT_FINGERPRINT" \
+      --protocol-era modern \
+      --output snapshots/release-1.0.0.json
+
+The importer records source-file SHA-256 digests and context metadata. It refuses to store URL credentials or query strings, and marks a catalog incomplete when the Inspector output contains nextCursor. It does not execute Inspector, start a server, or perform network requests. See [the full capture guide](docs/inspector-import.md).
+
+Live collection is a separate, operator-run MCP Inspector CLI operation. Keep the server build and capture context stable between the initialize and tools/list captures.

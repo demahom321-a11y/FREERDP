@@ -1,0 +1,29 @@
+{
+  "result": {
+    "tools": [
+      {
+        "name": "search",
+        "description": "Search the fixture dataset.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {"type": "string", "minLength": 1}
+          },
+          "required": ["query"],
+          "additionalProperties": false
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "items": {"type": "array", "items": {"type": "string"}}
+          },
+          "required": ["items"]
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false
+        }
+      }
+    ]
+  }
+}
