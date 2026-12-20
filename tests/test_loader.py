@@ -153,8 +153,7 @@ def test_consumer_profile_rejects_too_many_input_examples(tmp_path):
     profile = {
         "consumer": "test-client",
         "input_examples": [
-            {"tool": "search", "input": {"query": "x"}}
-            for _ in range(MAX_INPUT_EXAMPLES + 1)
+            {"tool": "search", "input": {"query": "x"}} for _ in range(MAX_INPUT_EXAMPLES + 1)
         ],
     }
     path.write_text(json.dumps(profile), encoding="utf-8")

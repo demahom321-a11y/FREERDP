@@ -120,9 +120,7 @@ def _schema_nodes(root: dict[str, Any], label: str) -> list[dict[str, Any]]:
         if not isinstance(node, dict):
             continue
         if len(nodes) >= MAX_SCHEMA_NODES:
-            raise ValueError(
-                f"{label}: JSON Schema exceeds the node limit of {MAX_SCHEMA_NODES}"
-            )
+            raise ValueError(f"{label}: JSON Schema exceeds the node limit of {MAX_SCHEMA_NODES}")
         nodes.append(node)
         for keyword in _SINGLE_SCHEMA_KEYWORDS:
             child = node.get(keyword)
@@ -308,17 +306,13 @@ def load_consumer_profile(path: str | Path | None) -> dict[str, Any]:
     ):
         raise ValueError(f"{source}.required_tools must be an array of non-empty strings")
     if len(required_tools) > MAX_REQUIRED_TOOLS:
-        raise ValueError(
-            f"{source}.required_tools exceeds the limit of {MAX_REQUIRED_TOOLS}"
-        )
+        raise ValueError(f"{source}.required_tools exceeds the limit of {MAX_REQUIRED_TOOLS}")
     if len(set(required_tools)) != len(required_tools):
         raise ValueError(f"{source}.required_tools must not contain duplicates")
     if not isinstance(examples, list):
         raise ValueError(f"{source}.input_examples must be an array")
     if len(examples) > MAX_INPUT_EXAMPLES:
-        raise ValueError(
-            f"{source}.input_examples exceeds the limit of {MAX_INPUT_EXAMPLES}"
-        )
+        raise ValueError(f"{source}.input_examples exceeds the limit of {MAX_INPUT_EXAMPLES}")
 
     normalized_examples: list[dict[str, Any]] = []
     for index, example_value in enumerate(examples):
