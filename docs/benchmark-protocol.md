@@ -1,75 +1,93 @@
 # Reproducible competitor comparison protocol
 
-This document separates source-level observations from executable benchmark results. No result below should be described as a completed comparative benchmark until the same controlled server artifacts have been run through both tools.
+This document distinguishes source-level observations from controlled runtime evidence. The comparison below is a deterministic fixture experiment, not a broad benchmark and not a public-server assessment.
 
 ## Hypothesis
 
-MCP Release Check should differ from a generic drift scanner by refusing release attribution when capture context is not comparable. The hypothesized differentiator is not the ability to detect an authorization mismatch; mcpward also detects this. It is the verdict policy after a mismatch.
+MCP Release Check should differ from a generic drift scanner by refusing release attribution when capture context is not comparable. Detecting an authorization mismatch is not unique: mcpward also detects it. The proposed distinction is the verdict policy after a mismatch.
 
 ## Source-level finding: mcpward
 
 At the 2026-12-20 research snapshot, mcpward's `src/checks/drift.ts`:
-1. loads its baseline;
-2. captures the current server surface;
-3. compares auth fingerprints;
+1. loads the baseline;
+2. captures the current surface;
+3. compares authorization fingerprints;
 4. emits a warning when both fingerprints exist and differ;
 5. continues to invoke `diffSurfaces(baseline, current)`.
 
-Its surface model records the negotiated protocol, server identity/version, target and auth context. The inspected `ServerSurface` type does not include a matching client SDK version/capability identity tuple.
+Its surface model records the negotiated protocol, server identity/version, target and auth context. The inspected `ServerSurface` type does not model a matching client SDK version/capability identity tuple.
 
-This is a source audit, not an execution of mcpward. References:
-- [drift.ts](https://github.com/TsvetanG2/mcpward/blob/main/src/checks/drift.ts)
-- [capture.ts](https://github.com/TsvetanG2/mcpward/blob/main/src/surface/capture.ts)
-- [types.ts](https://github.com/TsvetanG2/mcpward/blob/main/src/surface/types.ts)
+Sources:
+- [mcpward drift check](https://github.com/TsvetanG2/mcpward/blob/main/src/checks/drift.ts)
+- [mcpward surface capture](https://github.com/TsvetanG2/mcpward/blob/main/src/surface/capture.ts)
+- [mcpward surface types](https://github.com/TsvetanG2/mcpward/blob/main/src/surface/types.ts)
+
+## Controlled runtime validation
+
+<badge>Passed in the MCP Inspector E2E job</badge>
+
+**Execution record**
+- Date: 2026-12-20
+- Repository commit under test: `25f8d925`
+- GitHub Actions run: [50634675154](https://github.com/demahom321-a11y/mcp-tool-contract/actions/runs/50634675154)
+- Runtime: Node.js 24.22.1
+- Capture client: MCP Inspector 2.20.0
+- Comparator: mcpward 1.3.0
+- Target: deterministic local stdio fixture exposing one read-only `search` tool
+- Candidate change: adds a required integer `limit` input; the baseline consumer example omits it.
+
+### MCP Release Check results
+
+1. **Matched capture context:** baseline and candidate use the same server identity, Inspector client identity/capabilities, protocol era, transport and authorization fingerprint. The known consumer input passes the baseline schema and fails the candidate schema. The command returns `BREAKING` and the test asserts `MRC-COMPAT-003` at error level.
+2. **Authorization-context mismatch:** the same schema regression is observed, but the authorization fingerprint differs. The command returns `INDETERMINATE`, includes `authorization_context_mismatch`, and retains the input regression as a warning rather than attributing it to the server release.
+
+### mcpward 1.3.0 result on the same fixture
+
+The integration script creates a baseline and then runs `mcpward diff` against the same candidate server fixture, with only the declared TOKEN environment value changed. It asserts:
+- `drift/auth-context-mismatch` has status `warn`;
+- `drift/breaking_schema_change` has status `fail`;
+- the CLI exits with code 1 because the schema failure is still evaluated after the auth warning.
+
+The successful CI step printed: “mcpward 1.3.0 warned on auth-context mismatch and continued the contract diff.” The test uses synthetic non-secret fixture values only.
+
+### What this experiment proves, and what it does not
+
+It proves one reproducible behavioral distinction: under an authorization-context mismatch, this MCP Release Check build withholds release attribution, while mcpward 1.3.0 continues its schema drift classification and reports the schema break.
+
+It does **not** measure performance, false-positive rates, broad rule coverage, or the tools' behavior across unrelated servers. It does not prove that mcpward lacks features beyond the tested path, nor that MCP Release Check is generally superior. The test target is a controlled fixture, not a public third-party MCP server.
+
+The CI workflow now preserves the synthetic captures, snapshots, JSON reports, mcpward lockfile/report, and a SHA-256 manifest as a short-retention artifact after a successful E2E run. The server config files containing dummy TOKEN values are deliberately excluded.
 
 ## Test matrix
 
 | Case | Baseline / candidate | Expected MCP Release Check result | Evidence required |
 |---|---|---|---|
 | A: protocol mismatch | Same target; legacy vs modern protocol era | INDETERMINATE | Protocol mismatch blocker; no release attribution |
-| B: authorization mismatch | Same server build, different auth profile/fingerprint; a tool or schema appears different | INDETERMINATE | Auth mismatch blocker; observed diff kept as non-attributable |
-| C: consumer input regression | Same protocol/client/transport/auth/capture layer; candidate rejects an example accepted by baseline | BREAKING | The actual consumer input and candidate JSON Schema validation error |
+| B: authorization mismatch | Same build, different auth fingerprint; schema/input also differs | INDETERMINATE | Auth blocker; observed regression retained as non-attributable evidence |
+| C: consumer input regression | Same protocol/client/transport/auth/capture layer; candidate rejects an example accepted by baseline | BREAKING | The actual consumer input and candidate JSON Schema validation result |
 | D: incomplete catalog | Candidate tools/list response contains nextCursor and lacks a baseline tool | INDETERMINATE for removal | catalog_complete=false and no removal-as-break finding |
 | E: identical evidence | Equivalent contexts and unchanged tools | NO_BREAK_FOUND | Snapshot digests and empty/unchanged diff |
-| F: server capability delta | Server initialize capabilities differ while only tools/list is compared | INDETERMINATE | MRC-CHANGE-003 explains the unanalysed capability surface |
+| F: server capability delta | Initialize capabilities differ while only tools/list is compared | INDETERMINATE | MRC-CHANGE-003 explains the unanalysed capability surface |
 | G: consumer dependency absent | A declared dependency is absent from both snapshots | INDETERMINATE | MRC-EVIDENCE-007 prevents a false no-break verdict |
-| H: non-attributable removal | A required tool is absent from candidate but protocol/auth/client context differs | INDETERMINATE | MRC-EVIDENCE-008 preserves the observation without release attribution |
+| H: non-attributable removal | Required tool is absent from candidate but protocol/auth/client context differs | INDETERMINATE | MRC-EVIDENCE-008 preserves the observation without release attribution |
 
-## Running MCP Release Check cases
+## Re-running the controlled experiment
 
-Run the regression tests locally:
+Run the exact integration harness from the repository root:
 
     python -m pip install -e ".[dev]"
-    pytest tests/test_engine.py tests/test_capture.py
+    node --version
+    bash tests/integration/run_inspector_capture.sh
 
-For capture cases, use the same reviewed MCP Inspector CLI version and the same server target. Save separate initialize and tools/list JSON artifacts for each capture, import them with explicit context labels, and ensure the server build did not change between the two files.
+The script pins MCP Inspector 2.20.0 and mcpward 1.3.0. It uses only a local read-only fixture and synthetic environment values. The test itself asserts verdicts, rule IDs, levels and exit codes; a successful E2E step is the evidence record.
 
-## Running a fair mcpward comparison
+For modern protocol imports, the fixture writes a separate wire-metadata sidecar from the exact tools/list response it sends. This is necessary because the Inspector v2 CLI projects tools/list to a tools-only result and does not preserve the response-level cache fields. See [Inspector import](inspector-import.md).
 
-A fair runtime comparison requires a controlled MCP fixture server and a pinned mcpward release. For each case:
+## Remaining empirical work
 
-1. Record the mcpward npm version, Git commit, Node version, MCP Inspector version, and fixture-server commit.
-2. Start the fixture server under the specified protocol and authorization contexts.
-3. Create the mcpward baseline in context A.
-4. Run its drift check in context B without changing the server build.
-5. Save the raw mcpward output and lockfile, not only the console summary.
-6. Import the corresponding Inspector captures into MCP Release Check and save its JSON/SARIF output.
-7. Compare whether each tool reports a warning, a break, or an indeterminate attribution. Do not equate different rule names or severities without explaining the mapping.
+- [ ] Capture at least one public third-party MCP server using a reviewed read-only context and a trusted raw-response metadata source.
+- [ ] Have an independent MCP maintainer reproduce the capture and compare verdict.
+- [ ] Build a larger corpus of changed/unchanged tools across multiple repositories.
+- [ ] Record false positives, false negatives, performance and unsupported schema semantics.
 
-Do not run a security scanner against production servers or invoke tools that can mutate data as part of this benchmark. Use a disposable fixture server and read-only synthetic tools.
-
-## Current status
-
-- mcpward: source-level behavior inspected; not executed in this environment.
-- MCP Inspector: CLI capture format inspected; importer has synthetic fixture tests.
-- MCP Conformance: official version-aware wire-conformance framework inspected; not run against a live server in this environment.
-- MCP Release Check: deterministic local regression cases are covered by unit tests. No third-party live-server capture or comparative runtime benchmark is claimed yet.
-
-The project should not claim superiority or uniqueness until a maintainer completes the controlled runtime comparison above.
-
-
-## Official Inspector CLI integration
-
-The CI workflow runs a controlled local stdio server through the official MCP Inspector CLI (pinned to v2.20.0). It captures initialize and tools/list separately for two server versions, imports both outputs, and verifies that a consumer input accepted by the baseline is rejected by the candidate.
-
-This is an executable integration test of Inspector output compatibility and the importer. It uses a synthetic local fixture, not a public third-party server, and is not the mcpward comparative benchmark.
+Do not claim ecosystem superiority or universal compatibility until those gates are satisfied.

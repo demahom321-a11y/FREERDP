@@ -24,9 +24,11 @@ Do not publish a release or create a version tag until the checklist below has b
 ## Ecosystem validation
 
 - [ ] Record the tested MCP Inspector CLI version.
-- [ ] Complete at least one reproducible capture from a public or controlled MCP server.
-- [ ] Complete the pinned mcpward comparison and publish raw outputs.
-- [ ] Record limitations and known false positives/false negatives.
+- [x] Complete a reproducible Inspector capture/import/verdict test against the controlled local fixture.
+- [x] Complete the pinned mcpward 1.3.0 behavioral comparison on that same fixture.
+- [ ] Complete a public third-party server capture that another maintainer can reproduce.
+- [ ] Preserve and review the uploaded evidence artifact, including the SHA-256 manifest.
+- [ ] Record broader false-positive/false-negative findings; the current fixture experiment does not measure them.
 
 ## Publication
 

@@ -16,7 +16,8 @@ MCP Release Check is an early Alpha. This roadmap is an engineering plan, not a 
 - [x] End-to-end capture/import/verdict test using the official MCP Inspector CLI and a deterministic local stdio fixture.
 - [ ] Execute on a real public MCP server using a reviewed read-only context.
 - [ ] Validate the capture procedure with an independent maintainer.
-- [ ] Run the controlled mcpward comparison described in benchmark-protocol.md.
+- [x] Run a pinned mcpward 1.3.0 comparison on the deterministic local fixture; result and limits are documented in benchmark-protocol.md.
+- [ ] Reproduce the comparison on a public third-party MCP server with an independently reviewed capture.
 
 ## 0.2: make the evidence reproducible
 

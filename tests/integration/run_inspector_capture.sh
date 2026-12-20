@@ -320,7 +320,7 @@ manifest = {
     },
 }
 (directory / "manifest.json").write_text(
-    json.dumps(manifest, indent=2, sort_keys=True) + "\\n",
+    json.dumps(manifest, indent=2, sort_keys=True) + "\n",
     encoding="utf-8",
 )
 PY

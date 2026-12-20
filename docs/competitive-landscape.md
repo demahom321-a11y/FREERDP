@@ -1,6 +1,6 @@
 # Competitive landscape and product boundary
 
-**Research snapshot: 2026-12-20.** This is a source-level feature audit, not a benchmark run of every competitor. Product behavior and upstream repositories can change; re-check the linked sources before publishing comparison claims.
+**Research snapshot: 2026-12-20.** This is a source-level feature audit plus one controlled runtime comparison against mcpward 1.3.0 on a deterministic local fixture. It is not a benchmark of every competitor or a public-server evaluation. Product behavior and upstream repositories can change; re-check the linked sources before publishing comparison claims.
 
 ## Closest projects
 
@@ -67,3 +67,12 @@ Before describing the project as superior or uniquely useful, maintainers must:
 - record actual false positives/false negatives and versions/commits used.
 
 The source-level audit above is not a substitute for these executable comparisons.
+
+
+## Controlled runtime comparison result
+
+On 2026-12-20, the GitHub Actions Inspector E2E job ran MCP Release Check and mcpward 1.3.0 against the same deterministic local stdio fixture (run [50634675154](https://github.com/demahom321-a11y/mcp-tool-contract/actions/runs/50634675154)).
+
+With matching protocol/client/transport/auth context, MCP Release Check reported the known input regression as BREAKING. With a different authorization fingerprint, it returned INDETERMINATE and retained the observed schema regression as a warning. mcpward 1.3.0 emitted its auth-context warning and continued the surface diff, reporting the schema change as a failure. The harness asserts the respective rule IDs and statuses.
+
+This establishes the hypothesized verdict-policy distinction for one controlled case only. The fixture is not a public server, and the run does not measure performance, broad accuracy, false-positive rates, or overall product superiority. Re-run the harness and inspect the uploaded evidence artifact before using this result in external product claims.
