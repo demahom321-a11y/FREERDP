@@ -7,7 +7,11 @@ import json
 import sys
 from pathlib import Path
 
-from mcp_release_check.capture import build_inspector_snapshot, write_snapshot
+from mcp_release_check.capture import (
+    build_inspector_snapshot,
+    build_tools_list_pages_snapshot,
+    write_snapshot,
+)
 from mcp_release_check.engine import compare_snapshots
 from mcp_release_check.loader import load_consumer_profile, load_snapshot
 from mcp_release_check.reporting import render_json, render_sarif, render_text
@@ -113,7 +117,65 @@ def _parser() -> argparse.ArgumentParser:
         "--force", action="store_true", help="replace an existing destination snapshot"
     )
 
+    pages_importer = subparsers.add_parser(
+        "import-tools-list-pages",
+        help="import a complete, locally saved tools/list JSON-RPC page chain",
+    )
+    pages_importer.add_argument("manifest", type=Path)
+    pages_importer.add_argument("server_info", type=Path)
+    pages_importer.add_argument("--server-identity", required=True)
+    pages_importer.add_argument("--transport", required=True, choices=("stdio", "http"))
+    pages_importer.add_argument("--client-version", required=True)
+    pages_importer.add_argument("--client-name", default="wire-capture-client")
+    pages_importer.add_argument("--client-capabilities-json")
+    pages_importer.add_argument("--authorization-profile", required=True)
+    pages_importer.add_argument("--authorization-fingerprint")
+    pages_importer.add_argument("--server-version")
+    pages_importer.add_argument("--protocol-version")
+    pages_importer.add_argument("--collector-version", default="operator-supplied")
+    pages_importer.add_argument("--captured-at")
+    pages_importer.add_argument(
+        "--protocol-era", choices=("legacy", "modern", "auto"), default="auto"
+    )
+    pages_importer.add_argument("--output", type=Path, required=True)
+    pages_importer.add_argument("--force", action="store_true")
+
     return parser
+
+
+def _import_tools_list_pages(args: argparse.Namespace) -> int:
+    capabilities = None
+    if args.client_capabilities_json is not None:
+        capabilities = json.loads(args.client_capabilities_json)
+        if not isinstance(capabilities, dict):
+            raise ValueError("--client-capabilities-json must decode to a JSON object")
+
+    document, warnings = build_tools_list_pages_snapshot(
+        pages_manifest_path=args.manifest,
+        server_info_path=args.server_info,
+        server_identity=args.server_identity,
+        transport=args.transport,
+        client_version=args.client_version,
+        client_name=args.client_name,
+        authorization_profile=args.authorization_profile,
+        client_capabilities=capabilities,
+        authorization_fingerprint=args.authorization_fingerprint,
+        server_version_override=args.server_version,
+        protocol_version_override=args.protocol_version,
+        collector_version=args.collector_version,
+        protocol_era=args.protocol_era,
+        captured_at=args.captured_at,
+    )
+    destination = write_snapshot(document, args.output, overwrite=args.force)
+    page_count = document["context"]["capture"]["provenance"]["tools_list_response"][
+        "page_count"
+    ]
+    print(f"Imported {len(document['tools'])} tool(s) from {page_count} tools/list page(s).")
+    print(f"Snapshot: {destination}")
+    print("Catalog complete: yes")
+    for warning in warnings:
+        print(f"WARNING: {warning}", file=sys.stderr)
+    return 0
 
 
 def _import_inspector(args: argparse.Namespace) -> int:
@@ -155,6 +217,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "import-inspector":
             return _import_inspector(args)
+        if args.command == "import-tools-list-pages":
+            return _import_tools_list_pages(args)
 
         baseline = load_snapshot(args.baseline)
         candidate = load_snapshot(args.candidate)

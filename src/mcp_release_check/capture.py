@@ -21,6 +21,7 @@ from mcp_release_check.loader import (
     _require_mapping,
     _require_text,
     parse_snapshot,
+    MAX_TOOLS,
 )
 
 
@@ -44,6 +45,320 @@ def _safe_identity(value: str) -> str:
             "server_identity must not contain credentials, query parameters, or fragments"
         )
     return identity
+
+
+
+MAX_TOOLS_LIST_PAGES = 128
+MAX_CAPTURE_BUNDLE_BYTES = 8 * 1024 * 1024
+TOOLS_LIST_PAGES_FORMAT = "mcp-release-check.tools-list-pages"
+
+
+def _bundle_member_path(base_directory: Path, value: Any, label: str) -> Path:
+    """Resolve a bundle path without allowing absolute paths or directory escape."""
+    relative = Path(_require_text(value, label))
+    if relative.is_absolute():
+        raise ValueError(f"{label} must be relative to the manifest directory")
+    try:
+        resolved = (base_directory / relative).resolve(strict=True)
+    except OSError as exc:
+        raise ValueError(f"{label} does not identify a readable bundle file") from exc
+    try:
+        resolved.relative_to(base_directory)
+    except ValueError as exc:
+        raise ValueError(f"{label} resolves outside the manifest directory") from exc
+    if not resolved.is_file():
+        raise ValueError(f"{label} must identify a regular file")
+    return resolved
+
+
+def build_tools_list_pages_snapshot(
+    *,
+    pages_manifest_path: str | Path,
+    server_info_path: str | Path,
+    server_identity: str,
+    transport: str,
+    client_version: str,
+    authorization_profile: str,
+    client_name: str = "wire-capture-client",
+    client_capabilities: dict[str, Any] | None = None,
+    authorization_fingerprint: str | None = None,
+    server_version_override: str | None = None,
+    protocol_version_override: str | None = None,
+    collector_version: str = "operator-supplied",
+    protocol_era: str = "auto",
+    captured_at: str | None = None,
+) -> tuple[dict[str, Any], list[str]]:
+    """Import a complete, locally saved tools/list JSON-RPC pagination chain.
+
+    The manifest and all request/response files are read locally. This function
+    never follows cursors, opens a connection, or invokes an MCP method.
+    """
+    manifest_path = Path(pages_manifest_path).resolve(strict=True)
+    manifest_value, manifest_raw = _read_json(manifest_path)
+    manifest = _require_mapping(manifest_value, "tools/list pages manifest")
+    if manifest.get("format") != TOOLS_LIST_PAGES_FORMAT:
+        raise ValueError(
+            f"tools/list pages manifest format must be {TOOLS_LIST_PAGES_FORMAT!r}"
+        )
+    if manifest.get("schema_version") != 1:
+        raise ValueError("tools/list pages manifest schema_version must be 1")
+    if set(manifest) != {"format", "schema_version", "pages"}:
+        raise ValueError("tools/list pages manifest contains unsupported fields")
+
+    page_entries = manifest.get("pages")
+    if not isinstance(page_entries, list) or not page_entries:
+        raise ValueError("tools/list pages manifest must contain a non-empty pages array")
+    if len(page_entries) > MAX_TOOLS_LIST_PAGES:
+        raise ValueError(
+            f"tools/list pages manifest exceeds the page limit of {MAX_TOOLS_LIST_PAGES}"
+        )
+
+    base_directory = manifest_path.parent
+    info_path = Path(server_info_path).resolve(strict=True)
+    if not info_path.is_file():
+        raise ValueError("server_info_path must identify a regular file")
+    total_bytes = manifest_path.stat().st_size + info_path.stat().st_size
+    if total_bytes > MAX_CAPTURE_BUNDLE_BYTES:
+        raise ValueError(
+            f"capture bundle exceeds the aggregate limit of {MAX_CAPTURE_BUNDLE_BYTES} bytes"
+        )
+
+    seen_paths: set[Path] = set()
+    seen_request_ids: set[str | int] = set()
+    requested_cursors: set[str] = set()
+    returned_cursors: set[str] = set()
+    aggregate_tools: list[dict[str, Any]] = []
+    tool_names: set[str] = set()
+    page_evidence: list[dict[str, Any]] = []
+    page_files: list[tuple[Path, Path, bytes, bytes]] = []
+    previous_next_cursor: str | None = None
+    common_result_type: str | None = None
+    common_cache_scope: str | None = None
+    ttl_values: list[int] = []
+
+    for index, entry_value in enumerate(page_entries):
+        label = f"tools/list pages manifest.pages[{index}]"
+        entry = _require_mapping(entry_value, label)
+        if set(entry) != {"request", "response"}:
+            raise ValueError(f"{label} must contain exactly request and response paths")
+
+        request_path = _bundle_member_path(
+            base_directory, entry.get("request"), f"{label}.request"
+        )
+        response_path = _bundle_member_path(
+            base_directory, entry.get("response"), f"{label}.response"
+        )
+        for member in (request_path, response_path):
+            if member in seen_paths:
+                raise ValueError("a capture bundle file must not be reused across pages")
+            seen_paths.add(member)
+            total_bytes += member.stat().st_size
+        if total_bytes > MAX_CAPTURE_BUNDLE_BYTES:
+            raise ValueError(
+                f"capture bundle exceeds the aggregate limit of {MAX_CAPTURE_BUNDLE_BYTES} bytes"
+            )
+
+        request_value, request_raw = _read_json(request_path)
+        response_value, response_raw = _read_json(response_path)
+        request = _require_mapping(request_value, f"page {index + 1} JSON-RPC request")
+        response = _require_mapping(response_value, f"page {index + 1} JSON-RPC response")
+
+        if request.get("jsonrpc") != "2.0" or request.get("method") != "tools/list":
+            raise ValueError(
+                f"page {index + 1} request must be a JSON-RPC 2.0 tools/list request"
+            )
+        if response.get("jsonrpc") != "2.0":
+            raise ValueError(f"page {index + 1} response must be a JSON-RPC 2.0 response")
+
+        request_id = request.get("id")
+        response_id = response.get("id")
+        valid_id = (
+            (isinstance(request_id, str) and bool(request_id.strip()))
+            or (isinstance(request_id, int) and not isinstance(request_id, bool))
+        )
+        if not valid_id:
+            raise ValueError(
+                f"page {index + 1} request id must be a non-empty string or integer"
+            )
+        if type(response_id) is not type(request_id) or response_id != request_id:
+            raise ValueError(f"page {index + 1} response id does not match its request id")
+        if request_id in seen_request_ids:
+            raise ValueError("JSON-RPC request ids must be unique within the page bundle")
+        seen_request_ids.add(request_id)
+
+        params = request.get("params")
+        if not isinstance(params, dict):
+            raise ValueError(f"page {index + 1} tools/list request params must be an object")
+        request_cursor = params.get("cursor")
+        if "cursor" in params and not isinstance(request_cursor, str):
+            raise ValueError(f"page {index + 1} request cursor must be a string when present")
+
+        if index == 0:
+            if "cursor" in params:
+                raise ValueError("the first tools/list request must not contain a cursor")
+        else:
+            if "cursor" not in params or request_cursor != previous_next_cursor:
+                raise ValueError(
+                    f"page {index + 1} request cursor does not match the previous response nextCursor"
+                )
+            if request_cursor in requested_cursors:
+                raise ValueError("tools/list request cursor cycle detected")
+            requested_cursors.add(request_cursor)
+
+        result = _require_mapping(
+            response.get("result"), f"page {index + 1} JSON-RPC response result"
+        )
+        tools_value = result.get("tools")
+        if not isinstance(tools_value, list):
+            raise ValueError(f"page {index + 1} tools/list result must contain a tools array")
+
+        result_type = result.get("resultType")
+        cache_scope = result.get("cacheScope")
+        ttl_ms = result.get("ttlMs")
+        if result_type is not None and (
+            not isinstance(result_type, str) or not result_type.strip()
+        ):
+            raise ValueError(f"page {index + 1} resultType must be a non-empty string")
+        if cache_scope is not None and cache_scope not in {"public", "private"}:
+            raise ValueError(f"page {index + 1} cacheScope must be public or private")
+        if ttl_ms is not None and (
+            isinstance(ttl_ms, bool) or not isinstance(ttl_ms, int) or ttl_ms < 0
+        ):
+            raise ValueError(f"page {index + 1} ttlMs must be a non-negative integer")
+
+        next_cursor = result.get("nextCursor")
+        if "nextCursor" in result and not isinstance(next_cursor, str):
+            raise ValueError(f"page {index + 1} nextCursor must be a string when present")
+        has_next_cursor = "nextCursor" in result
+
+        if index == 0:
+            common_result_type = result_type
+            common_cache_scope = cache_scope
+        elif result_type != common_result_type or cache_scope != common_cache_scope:
+            raise ValueError(
+                "resultType and cacheScope must remain consistent across tools/list pages"
+            )
+
+        if ttl_ms is not None:
+            ttl_values.append(ttl_ms)
+
+        for tool_index, tool_value in enumerate(tools_value):
+            tool = _require_mapping(tool_value, f"page {index + 1} tools[{tool_index}]")
+            name = _require_text(
+                tool.get("name"), f"page {index + 1} tools[{tool_index}].name"
+            )
+            if name in tool_names:
+                raise ValueError(f"duplicate tool name across tools/list pages: {name!r}")
+            tool_names.add(name)
+            aggregate_tools.append(tool)
+            if len(aggregate_tools) > MAX_TOOLS:
+                raise ValueError(f"tools/list pages exceed the tool limit of {MAX_TOOLS}")
+
+        if has_next_cursor:
+            if next_cursor in returned_cursors or next_cursor in requested_cursors:
+                raise ValueError("tools/list cursor cycle detected")
+            returned_cursors.add(next_cursor)
+        if index < len(page_entries) - 1 and not has_next_cursor:
+            raise ValueError(
+                f"page {index + 1} has no nextCursor but the manifest contains another page"
+            )
+        if index == len(page_entries) - 1 and has_next_cursor:
+            raise ValueError(
+                "the final manifest page still has nextCursor; the catalog is incomplete"
+            )
+        previous_next_cursor = next_cursor if has_next_cursor else None
+
+        tools_canonical = json.dumps(
+            tools_value, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8")
+        page_files.append((request_path, response_path, request_raw, response_raw))
+        page_evidence.append(
+            {
+                "page": index + 1,
+                "tools_count": len(tools_value),
+                "result_type": result_type,
+                "cache_scope": cache_scope,
+                "ttl_ms": ttl_ms,
+                "has_next_cursor": has_next_cursor,
+                "request_sha256": hashlib.sha256(request_raw).hexdigest(),
+                "response_sha256": hashlib.sha256(response_raw).hexdigest(),
+                "tools_sha256": hashlib.sha256(tools_canonical).hexdigest(),
+            }
+        )
+
+    info_value, _ = _read_json(info_path)
+    info_result = _unwrap_result(info_value, "server-info capture")
+    protocol_version = (
+        protocol_version_override
+        or info_result.get("protocolVersion")
+        or info_result.get("protocol_version")
+        or "unknown"
+    )
+    if protocol_version == "2026-07-28":
+        for page_number, evidence in enumerate(page_evidence, start=1):
+            missing = [
+                name
+                for name, value in (
+                    ("resultType", evidence["result_type"]),
+                    ("cacheScope", evidence["cache_scope"]),
+                    ("ttlMs", evidence["ttl_ms"]),
+                )
+                if value is None
+            ]
+            if missing:
+                raise ValueError(
+                    f"page {page_number} is missing required MCP 2026-07-28 "
+                    f"tools/list metadata: {', '.join(missing)}"
+                )
+
+    document, warnings = build_inspector_snapshot(
+        tools_path=page_files[0][1],
+        server_info_path=info_path,
+        server_identity=server_identity,
+        transport=transport,
+        client_version=client_version,
+        authorization_profile=authorization_profile,
+        client_name=client_name,
+        client_capabilities=client_capabilities,
+        authorization_fingerprint=authorization_fingerprint,
+        server_version_override=server_version_override,
+        protocol_version_override=protocol_version_override,
+        inspector_version=collector_version,
+        protocol_era=protocol_era,
+        captured_at=captured_at,
+    )
+
+    provenance = document["context"]["capture"]["provenance"]
+    artifacts = provenance["artifacts"]
+    artifacts.pop("tools_list_sha256", None)
+    artifacts.pop("tools_list_metadata_sha256", None)
+    artifacts["tools_list_manifest_sha256"] = hashlib.sha256(manifest_raw).hexdigest()
+    artifacts["tools_list_page_artifacts"] = [
+        {
+            "page": index + 1,
+            "request_sha256": hashlib.sha256(request_raw).hexdigest(),
+            "response_sha256": hashlib.sha256(response_raw).hexdigest(),
+        }
+        for index, (_, _, request_raw, response_raw) in enumerate(page_files)
+    ]
+
+    document["tools"] = aggregate_tools
+    document["context"]["capture"]["layer"] = "wire"
+    document["context"]["capture"]["catalog_complete"] = True
+    provenance["source"] = "mcp-tools-list-wire-pages"
+    provenance["tools_list_metadata_source"] = "wire-pages-manifest"
+    provenance["tools_list_response"] = {
+        "result_type": common_result_type,
+        "cache_scope": common_cache_scope,
+        "ttl_ms": min(ttl_values) if ttl_values else None,
+        "has_next_cursor": False,
+        "page_count": len(page_evidence),
+        "pages": page_evidence,
+    }
+
+    warnings = [warning for warning in warnings if "nextCursor" not in warning]
+    parse_snapshot(document, source="multi-page tools/list wire import")
+    return document, warnings
 
 
 def build_inspector_snapshot(
@@ -106,7 +421,7 @@ def build_inspector_snapshot(
     next_cursor = response_field("nextCursor")
     if next_cursor is not None and not isinstance(next_cursor, str):
         raise ValueError("tools-list nextCursor must be a string when present")
-    has_more_pages = isinstance(next_cursor, str) and bool(next_cursor.strip())
+    has_more_pages = isinstance(next_cursor, str)
 
     result_type = response_field("resultType")
     cache_scope = response_field("cacheScope")
