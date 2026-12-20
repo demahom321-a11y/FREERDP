@@ -40,20 +40,63 @@ def _parser() -> argparse.ArgumentParser:
         "import-inspector",
         help="import saved MCP Inspector CLI initialize and tools/list JSON outputs",
     )
-    importer.add_argument("tools_list", type=Path, help="saved Inspector tools/list --format json output")
-    importer.add_argument("server_info", type=Path, help="saved Inspector initialize --format json output")
-    importer.add_argument("--server-identity", required=True, help="stable server identity; do not include URL credentials or query strings")
+    importer.add_argument(
+        "tools_list",
+        type=Path,
+        help="saved Inspector tools/list --format json output",
+    )
+    importer.add_argument(
+        "server_info",
+        type=Path,
+        help="saved Inspector initialize --format json output",
+    )
+    importer.add_argument(
+        "--server-identity",
+        required=True,
+        help="stable identity without URL credentials or query strings",
+    )
     importer.add_argument("--transport", required=True, choices=("stdio", "http"))
-    importer.add_argument("--client-version", required=True, help="exact MCP Inspector CLI version used for capture")
-    importer.add_argument("--client-capabilities-json", default="{}", help="JSON object describing the client capabilities used for capture")
-    importer.add_argument("--authorization-profile", required=True, help="user-defined authorization context label")
-    importer.add_argument("--authorization-fingerprint", help="optional stable, non-secret fingerprint of that authorization context")
-    importer.add_argument("--server-version", help="override serverInfo.version when the capture identifies it elsewhere")
-    importer.add_argument("--protocol-version", help="override the protocolVersion from initialize output")
-    importer.add_argument("--inspector-version", default="unknown", help="MCP Inspector CLI version (defaults to unknown)")
-    importer.add_argument("--protocol-era", choices=("legacy", "modern", "auto"), default="auto")
+    importer.add_argument(
+        "--client-version",
+        required=True,
+        help="exact MCP Inspector CLI version used for capture",
+    )
+    importer.add_argument(
+        "--client-capabilities-json",
+        default="{}",
+        help="JSON object describing the client capabilities used for capture",
+    )
+    importer.add_argument(
+        "--authorization-profile",
+        required=True,
+        help="user-defined authorization context label",
+    )
+    importer.add_argument(
+        "--authorization-fingerprint",
+        help="optional stable, non-secret fingerprint of that authorization context",
+    )
+    importer.add_argument(
+        "--server-version",
+        help="override serverInfo.version when identified elsewhere",
+    )
+    importer.add_argument(
+        "--protocol-version",
+        help="override protocolVersion from initialize output",
+    )
+    importer.add_argument(
+        "--inspector-version",
+        default="unknown",
+        help="MCP Inspector CLI version (defaults to unknown)",
+    )
+    importer.add_argument(
+        "--protocol-era",
+        choices=("legacy", "modern", "auto"),
+        default="auto",
+    )
     importer.add_argument("--output", type=Path, required=True, help="destination snapshot path")
-    importer.add_argument("--force", action="store_true", help="replace an existing destination snapshot")
+    importer.add_argument(
+        "--force", action="store_true", help="replace an existing destination snapshot"
+    )
 
     return parser
 
