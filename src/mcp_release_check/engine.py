@@ -115,7 +115,6 @@ def _make_finding(
     )
 
 
-
 def _build_next_evidence_requests(
     blockers: list[str],
     findings: list[Finding],
@@ -310,6 +309,7 @@ def _build_next_evidence_requests(
             )
 
     return [requests[key] for key in sorted(requests)]
+
 
 def compare_snapshots(
     baseline: dict[str, Any],

@@ -67,10 +67,7 @@ def test_protocol_era_difference_is_indeterminate_not_a_server_break():
     assert report.status == "INDETERMINATE"
     assert "protocol_version_mismatch" in report.blockers
     assert any(item.rule_id == "MRC-EVIDENCE-003" for item in report.findings)
-    request = next(
-        item for item in report.next_evidence
-        if item["trigger"] == "protocol_version_mismatch"
-    )
+    request = next(item for item in report.next_evidence if item["trigger"] == "protocol_version_mismatch")
     assert "revision" in request["action"]
 
 
@@ -220,10 +217,7 @@ def test_authorization_context_mismatch_with_input_regression_is_indeterminate()
     assert report.status == "INDETERMINATE"
     assert report.comparable is False
     assert "authorization_context_mismatch" in report.blockers
-    request = next(
-        item for item in report.next_evidence
-        if item["trigger"] == "authorization_context_mismatch"
-    )
+    request = next(item for item in report.next_evidence if item["trigger"] == "authorization_context_mismatch")
     assert "access token" in request["action"]
     finding = next(item for item in report.findings if item.rule_id == "MRC-COMPAT-003")
     assert finding.level == "warning"
@@ -327,7 +321,6 @@ def test_tools_list_cache_metadata_change_is_indeterminate():
     assert finding.evidence["candidate_response_metadata"]["cache_scope"] == "private"
 
 
-
 def test_incomplete_catalog_recommends_complete_pagination_evidence():
     baseline = snapshot()
     candidate = snapshot(complete=False)
@@ -339,10 +332,7 @@ def test_incomplete_catalog_recommends_complete_pagination_evidence():
         profile(required=["search"], complete=True),
     )
 
-    request = next(
-        item for item in report.next_evidence
-        if item["trigger"] == "catalog_incomplete"
-    )
+    request = next(item for item in report.next_evidence if item["trigger"] == "catalog_incomplete")
     assert "nextCursor" in request["action"]
     assert report.status == "INDETERMINATE"
 
@@ -364,10 +354,7 @@ def test_changed_input_schema_without_examples_requests_consumer_inputs():
 
     report = compare_snapshots(baseline, candidate, profile())
 
-    request = next(
-        item for item in report.next_evidence
-        if item["trigger"] == "consumer_examples_missing"
-    )
+    request = next(item for item in report.next_evidence if item["trigger"] == "consumer_examples_missing")
     assert "consumer" in request["action"]
     assert report.status == "INDETERMINATE"
 
@@ -381,10 +368,7 @@ def test_output_schema_delta_requests_runtime_observation_without_claiming_one()
 
     report = compare_snapshots(baseline, candidate, profile())
 
-    request = next(
-        item for item in report.next_evidence
-        if item["trigger"] == "runtime_output_unobserved"
-    )
+    request = next(item for item in report.next_evidence if item["trigger"] == "runtime_output_unobserved")
     assert "separate runtime check" in request["action"]
     assert report.status == "INDETERMINATE"
 
