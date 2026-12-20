@@ -1,0 +1,16 @@
+# Changelog
+
+## 0.1.0 - 2026-12-20 (unreleased alpha)
+
+Initial public prototype of MCP Release Check.
+
+- Introduced versioned baseline and candidate snapshot loading.
+- Added capture-context comparability checks for protocol, client, transport, authorization labels, server build, and capture layer.
+- Added example-based input-schema regression checks using JSON Schema Draft 2020-12.
+- Added consumer-required tool removal evidence and partial-catalog safeguards.
+- Added three-valued verdicts: BREAKING, NO_BREAK_FOUND, and INDETERMINATE.
+- Added deterministic text, JSON, and SARIF 2.1 reports.
+- Added a reusable composite GitHub Action and a smoke workflow.
+- Added bounded offline parsing, duplicate-key rejection, and external schema-reference rejection.
+
+This is an experimental alpha. Snapshot format and finding semantics may change before 1.0. The release has not been published to PyPI and no Git tag has been created.
