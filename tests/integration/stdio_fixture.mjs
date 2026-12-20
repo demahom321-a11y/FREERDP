@@ -120,15 +120,28 @@ function handleMessage(line) {
   }
 
   if (request.method === "tools/list") {
+    const toolsListResult = {
+      resultType: "complete",
+      tools: [searchTool],
+      ttlMs: 0,
+      cacheScope: "public",
+    };
+    if (process.env.MCP_FIXTURE_TOOLS_LIST_METADATA_OUT) {
+      writeFileSync(
+        process.env.MCP_FIXTURE_TOOLS_LIST_METADATA_OUT,
+        JSON.stringify({
+          resultType: toolsListResult.resultType,
+          cacheScope: toolsListResult.cacheScope,
+          ttlMs: toolsListResult.ttlMs,
+          nextCursor: null,
+        }),
+        "utf8",
+      );
+    }
     send({
       jsonrpc: "2.0",
       id: request.id,
-      result: {
-        resultType: "complete",
-        tools: [searchTool],
-        ttlMs: 0,
-        cacheScope: "public",
-      },
+      result: toolsListResult,
     });
     return;
   }
