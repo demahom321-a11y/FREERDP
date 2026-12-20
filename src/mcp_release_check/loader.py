@@ -162,15 +162,10 @@ def _resolve_local_reference(
             elif isinstance(current, list) and segment.isdigit() and int(segment) < len(current):
                 current = current[int(segment)]
             else:
-                raise ValueError(
-                    f"{label}: local {keyword} {reference!r} does not resolve"
-                )
+                raise ValueError(f"{label}: local {keyword} {reference!r} does not resolve")
         return
 
-    if any(
-        node.get("$anchor") == fragment or node.get("$dynamicAnchor") == fragment
-        for node in nodes
-    ):
+    if any(node.get("$anchor") == fragment or node.get("$dynamicAnchor") == fragment for node in nodes):
         return
     raise ValueError(f"{label}: local {keyword} {reference!r} does not resolve")
 

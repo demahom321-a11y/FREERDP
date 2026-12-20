@@ -76,9 +76,7 @@ def test_unknown_server_build_is_preserved_for_indeterminate_comparison():
 
 def test_local_schema_reference_must_resolve():
     document = valid_document()
-    document["tools"][0]["inputSchema"]["properties"] = {
-        "query": {"$ref": "#/$defs/missing"}
-    }
+    document["tools"][0]["inputSchema"]["properties"] = {"query": {"$ref": "#/$defs/missing"}}
     with pytest.raises(ValueError, match="does not resolve"):
         parse_snapshot(document)
 

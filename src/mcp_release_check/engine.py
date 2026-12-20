@@ -291,7 +291,6 @@ def compare_snapshots(
             candidate_catalog_complete=right_context["capture"]["catalog_complete"],
         )
 
-
     for name in sorted(set(baseline_tools) & set(candidate_tools)):
         old_tool = baseline_tools[name]
         new_tool = candidate_tools[name]
