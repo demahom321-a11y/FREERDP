@@ -425,9 +425,7 @@ def test_multi_page_wire_import_rejects_symlink_escape(tmp_path):
     bundle_dir.mkdir()
     outside_request = tmp_path / "outside-request.json"
     outside_request.write_text(
-        json.dumps(
-            {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
-        ),
+        json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}),
         encoding="utf-8",
     )
     request_link = bundle_dir / "request-link.json"
@@ -442,9 +440,7 @@ def test_multi_page_wire_import_rejects_symlink_escape(tmp_path):
     manifest = {
         "format": "mcp-release-check.tools-list-pages",
         "schema_version": 1,
-        "pages": [
-            {"request": "request-link.json", "response": "page-001-response.json"}
-        ],
+        "pages": [{"request": "request-link.json", "response": "page-001-response.json"}],
     }
     manifest_path = bundle_dir / "manifest.json"
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
