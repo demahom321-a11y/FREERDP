@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/demahom321-a11y/mcp-tool-contract/main/schemas/consumer-profile.schema.json",
+  "title": "MCP Release Check Consumer Profile",
+  "description": "User-supplied evidence about consumer tool dependencies and observed input instances.",
+  "type": "object",
+  "required": ["consumer"],
+  "properties": {
+    "consumer": {"type": "string", "minLength": 1},
+    "required_tools": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "uniqueItems": true
+    },
+    "required_tools_complete": {"type": "boolean"},
+    "input_examples": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["tool", "input"],
+        "properties": {
+          "id": {"type": ["string", "integer"]},
+          "tool": {"type": "string", "minLength": 1},
+          "input": true
+        },
+        "additionalProperties": true
+      }
+    },
+    "input_examples_complete": {"type": "boolean"}
+  },
+  "additionalProperties": true
+}

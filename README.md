@@ -114,7 +114,7 @@ The completeness flags describe the coverage of the consumer profile supplied by
     ruff format --check .
     pytest
 
-See Architecture, Protocol context, Rule catalog, and Contributing.
+See Architecture, Protocol context, Rule catalog, the [GitHub Action guide](docs/github-action.md), and Contributing. Reusable action metadata is defined in action.yml.
 
 ## Project history
 

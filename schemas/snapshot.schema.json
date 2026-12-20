@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/demahom321-a11y/mcp-tool-contract/main/schemas/snapshot.schema.json",
+  "title": "MCP Release Check Snapshot",
+  "description": "A locally captured MCP server tool catalog and the context in which it was observed.",
+  "type": "object",
+  "required": ["schema_version", "context", "tools"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "context": {
+      "type": "object",
+      "required": ["server_identity", "server_version", "protocol_version", "client", "transport", "authorization", "capture"],
+      "properties": {
+        "server_identity": {"type": "string", "minLength": 1},
+        "server_version": {"type": "string", "minLength": 1},
+        "protocol_version": {"type": "string", "minLength": 1},
+        "client": {
+          "type": "object",
+          "required": ["name", "version", "capabilities"],
+          "properties": {
+            "name": {"type": "string", "minLength": 1},
+            "version": {"type": "string", "minLength": 1},
+            "capabilities": {"type": "object"}
+          },
+          "additionalProperties": true
+        },
+        "transport": {"type": "string", "minLength": 1},
+        "authorization": {
+          "type": "object",
+          "required": ["profile_id"],
+          "properties": {
+            "profile_id": {"type": "string", "minLength": 1},
+            "fingerprint": {"type": ["string", "null"], "minLength": 1}
+          },
+          "additionalProperties": true
+        },
+        "capture": {
+          "type": "object",
+          "required": ["layer", "catalog_complete"],
+          "properties": {
+            "layer": {"enum": ["wire", "sdk", "manual"]},
+            "catalog_complete": {"type": "boolean"},
+            "captured_at": {"type": "string"},
+            "notes": {"type": "string"}
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "inputSchema"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "description": {"type": "string"},
+          "inputSchema": {"type": "object"},
+          "outputSchema": {"type": ["object", "null"]},
+          "annotations": {"type": "object"}
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": true
+}

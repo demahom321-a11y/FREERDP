@@ -1,0 +1,34 @@
+name: MCP release compatibility
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  compatibility:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compare MCP release snapshots
+        id: mcp-release-check
+        uses: ./
+        with:
+          baseline: examples/baseline.snapshot.json
+          candidate: examples/candidate.snapshot.json
+          consumer-profile: examples/consumer-profile.json
+          fail-on: BREAKING
+
+      - name: Upload SARIF to code scanning
+        if: always() && steps['mcp-release-check'].outputs['sarif-report'] != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: ${{ steps['mcp-release-check'].outputs['sarif-report'] }}
