@@ -74,13 +74,14 @@ runs:
         json_path, sarif_path, json_status, sarif_status = sys.argv[1:]
         with open(json_path, encoding="utf-8") as handle:
             report = json.load(handle)
+        for key, value in values.items():
+            value = str(value)
+            if "\\n" in value or "\\r" in value:
+                raise SystemExit(f"unsafe newline in GitHub Action output {key!r}")
+            values[key] = value
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-            output.write(f"verdict={report['status']}\n")
-            output.write(f"comparable={str(report['comparable']).lower()}\n")
-            output.write(f"json_report={json_path}\n")
-            output.write(f"sarif_report={sarif_path}\n")
-            output.write(f"json_exit_code={json_status}\n")
-            output.write(f"sarif_exit_code={sarif_status}\n")
+            for key, value in values.items():
+                output.write(f"{key}={value}\\n")
         PY
     - name: Enforce verdict policy
       shell: bash
