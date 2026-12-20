@@ -41,10 +41,32 @@ function handleMessage(line) {
     return;
   }
 
+  if (request.method === "server/discover") {
+    send({
+      jsonrpc: "2.0",
+      id: request.id,
+      result: {
+        resultType: "complete",
+        supportedVersions: ["2026-07-28"],
+        capabilities: { tools: {} },
+        _meta: {
+          "io.modelcontextprotocol/serverInfo": {
+            name: "mcp-release-check-fixture",
+            version: serverVersion,
+          },
+        },
+        instructions: "Read-only fixture used for MCP Release Check integration tests.",
+        ttlMs: 0,
+        cacheScope: "public",
+      },
+    });
+    return;
+  }
+
   if (request.method === "initialize") {
     const requested = request.params?.protocolVersion;
     const protocolVersion =
-      requested === "2026-07-28" ? requested : "2026-07-28";
+      requested === "2025-11-25" ? requested : "2025-11-25";
     send({
       jsonrpc: "2.0",
       id: request.id,
