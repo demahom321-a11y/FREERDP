@@ -74,14 +74,25 @@ runs:
         json_path, sarif_path, json_status, sarif_status = sys.argv[1:]
         with open(json_path, encoding="utf-8") as handle:
             report = json.load(handle)
+        status = report.get("status")
+        if status not in {"BREAKING", "NO_BREAK_FOUND", "INDETERMINATE"}:
+            raise SystemExit(f"invalid MCP Release Check report status: {status!r}")
+        values = {
+            "verdict": status,
+            "comparable": str(bool(report.get("comparable", False))).lower(),
+            "json_report": json_path,
+            "sarif_report": sarif_path,
+            "json_exit_code": json_status,
+            "sarif_exit_code": sarif_status,
+        }
         for key, value in values.items():
             value = str(value)
-            if "\\n" in value or "\\r" in value:
+            if "\n" in value or "\r" in value:
                 raise SystemExit(f"unsafe newline in GitHub Action output {key!r}")
             values[key] = value
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
             for key, value in values.items():
-                output.write(f"{key}={value}\\n")
+                output.write(f"{key}={value}\n")
         PY
     - name: Enforce verdict policy
       shell: bash
