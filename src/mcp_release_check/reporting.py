@@ -29,6 +29,10 @@ def render_text(report: ComparisonReport) -> str:
             lines.append(f"  {finding.level.upper():7} {finding.rule_id}{tool}: {finding.message}")
     else:
         lines.append("No contract changes or findings were detected in the analyzed scope.")
+    if report.next_evidence:
+        lines.append("Next evidence to collect:")
+        for request in report.next_evidence:
+            lines.append(f"  - [{request['trigger']}] {request['action']}")
     if report.notes:
         lines.append("Scope notes:")
         lines.extend(f"  - {item}" for item in report.notes)
@@ -76,6 +80,7 @@ def render_sarif(report: ComparisonReport) -> str:
                     "releaseCheckStatus": report.status,
                     "comparable": report.comparable,
                     "blockers": report.blockers,
+                    "nextEvidence": report.next_evidence,
                 },
             }
         ],

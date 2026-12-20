@@ -19,6 +19,7 @@ Initial public prototype of MCP Release Check.
 - Added a community Code of Conduct, maintainer CODEOWNERS entry, and CITATION.cff metadata.
 - Added a passing controlled runtime comparison against mcpward 1.3.0 and CI preservation of hashed fixture evidence artifacts.
 - Added protocol-version-aware validation and evidence retention for modern tools/list resultType, cacheScope, and ttlMs metadata.
+- Added deterministic next-evidence requests so INDETERMINATE reports identify the smallest useful follow-up capture without performing network or runtime actions.
 - Added wheel/sdist builds and metadata validation to CI; the validator is pinned to Twine 7 for Core Metadata 2.5 compatibility.
 - Separated original capture time from local import time in Inspector provenance and preserved server-provided instructions as an independently analyzed surface.
 - Expanded the CI matrix to Python 3.14 and 3.15, pinned GitHub Actions to immutable commit SHAs, added sdist/wheel and Twine checks, and made INDETERMINATE the default release-gate policy.

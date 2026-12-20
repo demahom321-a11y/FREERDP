@@ -33,3 +33,20 @@ Findings describe observations. The overall verdict is computed separately:
 - INDETERMINATE means the evidence cannot support a reliable conclusion.
 
 A warning must never be silently promoted to a proven runtime failure.
+
+
+## Next evidence request triggers
+
+The report's `next_evidence` field translates findings into bounded collection steps:
+
+| Trigger | Additional evidence requested | What it can resolve |
+|---|---|---|
+| `protocol_version_mismatch` | Both releases captured under one shared protocol revision and matching client capabilities. | Protocol-era confounding. |
+| `client_context_mismatch` | Same client identity, version, and declared capabilities. | Client-negotiation confounding. |
+| `authorization_context_mismatch` | Equivalent effective permissions with stable non-secret context fingerprints. | Authorization-scope confounding; never requires raw tokens. |
+| `catalog_incomplete` | All tools/list pages and terminal pagination evidence. | Whether an absent tool was actually removed. |
+| `consumer_examples_missing` | Representative, sanitized consumer inputs. | Whether a changed input schema rejects a relied-upon input. |
+| `runtime_output_unobserved` | A separately captured result from a non-mutating operation in a controlled environment. | Whether observed structured output matches the declaration; not inferred by this static checker. |
+| `cache_metadata_runtime_semantics` | A controlled SDK-level cache test for the relevant client and authorization partitions. | Runtime behavior that cache metadata alone cannot prove. |
+
+Requests are deterministic and advisory. The checker does not perform the requested capture or runtime test.

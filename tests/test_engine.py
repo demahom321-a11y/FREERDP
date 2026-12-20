@@ -1,7 +1,9 @@
+import json
 from copy import deepcopy
 
 from mcp_release_check.engine import compare_snapshots
 from mcp_release_check.loader import parse_snapshot
+from mcp_release_check.reporting import render_json, render_sarif, render_text
 
 
 def snapshot(
@@ -65,6 +67,11 @@ def test_protocol_era_difference_is_indeterminate_not_a_server_break():
     assert report.status == "INDETERMINATE"
     assert "protocol_version_mismatch" in report.blockers
     assert any(item.rule_id == "MRC-EVIDENCE-003" for item in report.findings)
+    request = next(
+        item for item in report.next_evidence
+        if item["trigger"] == "protocol_version_mismatch"
+    )
+    assert "revision" in request["action"]
 
 
 def test_previously_accepted_consumer_input_rejected_by_candidate_is_breaking():
@@ -128,6 +135,7 @@ def test_identical_snapshots_return_no_break_found():
     report = compare_snapshots(baseline, candidate, profile())
 
     assert report.status == "NO_BREAK_FOUND"
+    assert report.next_evidence == []
 
 
 def test_output_schema_change_is_not_asserted_as_runtime_break():
@@ -212,6 +220,11 @@ def test_authorization_context_mismatch_with_input_regression_is_indeterminate()
     assert report.status == "INDETERMINATE"
     assert report.comparable is False
     assert "authorization_context_mismatch" in report.blockers
+    request = next(
+        item for item in report.next_evidence
+        if item["trigger"] == "authorization_context_mismatch"
+    )
+    assert "access token" in request["action"]
     finding = next(item for item in report.findings if item.rule_id == "MRC-COMPAT-003")
     assert finding.level == "warning"
     assert finding.evidence["baseline_accepted"] is True
@@ -312,3 +325,78 @@ def test_tools_list_cache_metadata_change_is_indeterminate():
     assert finding.level == "warning"
     assert finding.evidence["baseline_response_metadata"]["cache_scope"] == "public"
     assert finding.evidence["candidate_response_metadata"]["cache_scope"] == "private"
+
+
+
+def test_incomplete_catalog_recommends_complete_pagination_evidence():
+    baseline = snapshot()
+    candidate = snapshot(complete=False)
+    candidate["tools"] = {}
+
+    report = compare_snapshots(
+        baseline,
+        candidate,
+        profile(required=["search"], complete=True),
+    )
+
+    request = next(
+        item for item in report.next_evidence
+        if item["trigger"] == "catalog_incomplete"
+    )
+    assert "nextCursor" in request["action"]
+    assert report.status == "INDETERMINATE"
+
+
+def test_changed_input_schema_without_examples_requests_consumer_inputs():
+    baseline = snapshot()
+    candidate = snapshot(
+        server_version="1.1.0",
+        schema={
+            "type": "object",
+            "properties": {
+                "query": {"type": "string"},
+                "limit": {"type": "integer", "minimum": 1},
+            },
+            "required": ["query", "limit"],
+            "additionalProperties": False,
+        },
+    )
+
+    report = compare_snapshots(baseline, candidate, profile())
+
+    request = next(
+        item for item in report.next_evidence
+        if item["trigger"] == "consumer_examples_missing"
+    )
+    assert "consumer" in request["action"]
+    assert report.status == "INDETERMINATE"
+
+
+def test_output_schema_delta_requests_runtime_observation_without_claiming_one():
+    baseline = snapshot(output_schema={"type": "object"})
+    candidate = snapshot(
+        server_version="1.1.0",
+        output_schema={"type": "array", "items": {"type": "string"}},
+    )
+
+    report = compare_snapshots(baseline, candidate, profile())
+
+    request = next(
+        item for item in report.next_evidence
+        if item["trigger"] == "runtime_output_unobserved"
+    )
+    assert "separate runtime check" in request["action"]
+    assert report.status == "INDETERMINATE"
+
+
+def test_next_evidence_is_exposed_in_json_text_and_sarif():
+    baseline = snapshot(protocol="2025-11-25")
+    candidate = snapshot()
+    report = compare_snapshots(baseline, candidate, profile())
+
+    json_report = json.loads(render_json(report))
+    sarif_report = json.loads(render_sarif(report))
+
+    assert json_report["next_evidence"] == report.next_evidence
+    assert sarif_report["runs"][0]["properties"]["nextEvidence"] == report.next_evidence
+    assert "Next evidence to collect:" in render_text(report)

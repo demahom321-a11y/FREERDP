@@ -79,6 +79,12 @@ Changes in server-declared capabilities or initialize instructions are reported 
 - NO_BREAK_FOUND means no break was found within the supplied evidence and analysis scope.
 - INDETERMINATE means context differs, evidence is incomplete, a dependency cannot be evaluated, or a change falls outside the analyzed surface. Changes to tools/list result classification or cache metadata are not silently ignored; they produce MRC-CHANGE-005 until their runtime client semantics are analyzed.
 
+## Next evidence requests
+
+Every report includes a deterministic `next_evidence` array. Requests are derived only from known blockers, findings, and evidence gaps. Each item states the trigger, the smallest useful additional observation, and its purpose. Examples include recapturing both releases under one protocol/client/authorization context, completing tools/list pagination, supplying a baseline-valid consumer input, or obtaining a separately controlled runtime observation for an output-schema change.
+
+These requests are advisory collection instructions, not automated actions. The analyzer remains offline: it never opens a connection, executes a tool, reads credentials, or treats a requested observation as if it had already occurred. A request to collect runtime evidence does not expand the static comparison's proof claims.
+
 ## Resource and trust boundaries
 
 - Maximum JSON document size: 2 MiB.

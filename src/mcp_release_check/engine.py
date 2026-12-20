@@ -29,6 +29,7 @@ class ComparisonReport:
     findings: list[Finding]
     summary: dict[str, int]
     notes: list[str]
+    next_evidence: list[dict[str, str]]
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -39,6 +40,7 @@ class ComparisonReport:
             "baseline_digest": self.baseline_digest,
             "candidate_digest": self.candidate_digest,
             "blockers": self.blockers,
+            "next_evidence": self.next_evidence,
             "summary": self.summary,
             "findings": [asdict(item) for item in self.findings],
             "notes": self.notes,
@@ -112,6 +114,202 @@ def _make_finding(
         )
     )
 
+
+
+def _build_next_evidence_requests(
+    blockers: list[str],
+    findings: list[Finding],
+    uncertainty: list[str],
+) -> list[dict[str, str]]:
+    """Suggest the smallest additional evidence needed to resolve known gaps.
+
+    These are deterministic collection instructions only. They never connect to
+    an MCP server, execute a tool, load credentials, or promote an observation
+    into a runtime claim.
+    """
+    blocker_requests: dict[str, tuple[str, str]] = {
+        "server_identity_mismatch": (
+            "Use the same stable, credential-free server identity for both captures. "
+            "If the identities intentionally differ, assess that as a migration "
+            "rather than attributing the difference to one release.",
+            "Establish that both observations refer to the same logical server.",
+        ),
+        "protocol_version_mismatch": (
+            "Choose a protocol revision supported by both releases and capture both "
+            "sides with that exact revision and matching client capabilities. If no "
+            "revision is shared, report a protocol migration separately.",
+            "Remove protocol negotiation as a confounding variable.",
+        ),
+        "invalid_protocol_revision": (
+            "Re-capture or correct the protocol metadata using the exact canonical "
+            "YYYY-MM-DD revision. Do not coerce an invalid value to a nearby revision.",
+            "Make the protocol context unambiguous.",
+        ),
+        "unknown_protocol_revision": (
+            "Verify the revision against the normative MCP specification and update "
+            "the analyzer's version registry and rules before interpreting this capture.",
+            "Avoid applying rules from a different protocol era.",
+        ),
+        "client_context_mismatch": (
+            "Capture both releases with the same client name, exact version, and "
+            "declared capabilities. Treat a deliberate client upgrade separately.",
+            "Remove client negotiation and capability differences from the comparison.",
+        ),
+        "transport_mismatch": (
+            "Capture both releases over the same transport. If the transport change "
+            "is intentional, assess it as a separate migration.",
+            "Avoid attributing transport-specific behavior to the server release.",
+        ),
+        "capture_layer_mismatch": (
+            "Re-import both captures from the same observation layer and collector "
+            "path. Preserve raw response metadata sidecars wherever the collector "
+            "projection omits response-level fields.",
+            "Ensure the compared observations preserve equivalent protocol evidence.",
+        ),
+        "authorization_fingerprint_missing": (
+            "Supply a stable, non-secret fingerprint for the effective authorization "
+            "context on both captures. Never include bearer tokens, cookies, or raw "
+            "credentials in snapshots.",
+            "Make the authorization comparison explicit without retaining secrets.",
+        ),
+        "authorization_context_mismatch": (
+            "Re-capture under equivalent effective permissions, including the relevant "
+            "tenant, audience/resource, scopes, roles, and policy version. Fingerprint "
+            "the normalized non-secret context, not the access token itself.",
+            "Determine whether the catalog difference is caused by authorization scope.",
+        ),
+        "server_build_unknown": (
+            "Record the exact immutable server release or build identifier for both "
+            "captures. Do not infer a build from a mutable tag or unverified label.",
+            "Establish which server revision produced each catalog.",
+        ),
+    }
+    finding_requests: dict[str, tuple[str, str, str]] = {
+        "MRC-EVIDENCE-001": (
+            "catalog_incomplete",
+            "Capture every tools/list page for both sides, follow each nextCursor to "
+            "the terminal page, and preserve evidence that pagination ended.",
+            "A missing tool cannot be treated as removed until the catalog is complete.",
+        ),
+        "MRC-EVIDENCE-006": (
+            "catalog_incomplete",
+            "Capture every tools/list page for both sides, follow each nextCursor to "
+            "the terminal page, and preserve evidence that pagination ended.",
+            "A missing tool cannot be treated as removed until the catalog is complete.",
+        ),
+        "MRC-EVIDENCE-002": (
+            "consumer_dependencies_incomplete",
+            "Complete the consumer profile's required_tools list and set "
+            "required_tools_complete only when the full dependency set is known.",
+            "Determine whether the removed tool is actually used by this consumer.",
+        ),
+        "MRC-EVIDENCE-003": (
+            "runtime_output_unobserved",
+            "For a non-mutating operation in a maintainer-controlled test environment, "
+            "capture a representative tools/call result under the matching protocol, "
+            "client, and authorization context; compare structuredContent with the "
+            "declared outputSchema in a separate runtime check.",
+            "Distinguish a declaration change from an observed runtime-output change.",
+        ),
+        "MRC-EVIDENCE-004": (
+            "baseline_example_not_valid",
+            "Replace the example with a representative, sanitized consumer input that "
+            "is known to be accepted by the baseline schema.",
+            "An example rejected by the baseline cannot demonstrate a new regression.",
+        ),
+        "MRC-EVIDENCE-005": (
+            "consumer_examples_missing",
+            "Add representative, sanitized input examples actually used by the "
+            "consumer. Mark the corpus complete only when it covers the consumer's "
+            "relevant input shapes.",
+            "Test the changed input contract against concrete consumer inputs.",
+        ),
+        "MRC-EVIDENCE-007": (
+            "consumer_tool_unobserved",
+            "Verify the required tool name and recapture the catalog using the "
+            "consumer's exact protocol, client, and authorization profile.",
+            "Establish that the dependency belongs to the observed server context.",
+        ),
+        "MRC-EVIDENCE-008": (
+            "tool_removal_context_mismatch",
+            "Resolve the listed context blockers, then capture the candidate under "
+            "the baseline's equivalent protocol, client, transport, capture layer, "
+            "and effective authorization context.",
+            "Test tool absence only after removing context differences.",
+        ),
+        "MRC-CHANGE-003": (
+            "server_capability_surface_out_of_scope",
+            "Review the changed non-tool capability with its own protocol-specific "
+            "capture or conformance test. This checker does not infer resource, prompt, "
+            "or other capability compatibility from tools/list.",
+            "Obtain evidence for the changed server surface outside the tool catalog.",
+        ),
+        "MRC-CHANGE-004": (
+            "server_instructions_surface_out_of_scope",
+            "Review changed initialize instructions in a separate, controlled "
+            "consumer-behavior assessment; this checker records the change but does "
+            "not infer its runtime effect.",
+            "Determine whether the changed instructions affect the intended consumer.",
+        ),
+        "MRC-CHANGE-005": (
+            "cache_metadata_runtime_semantics",
+            "Run a separate controlled client-side test with the relevant SDK and "
+            "matching authorization partitions. Exercise cache expiry, cacheScope, "
+            "and invalidation behavior; keep observed cache behavior distinct from "
+            "the tools/list declarations.",
+            "Determine runtime cache effects that static catalog metadata cannot prove.",
+        ),
+    }
+
+    requests: dict[str, dict[str, str]] = {}
+    for blocker in blockers:
+        suggestion = blocker_requests.get(blocker)
+        if suggestion:
+            action, purpose = suggestion
+            requests[blocker] = {
+                "trigger": blocker,
+                "action": action,
+                "purpose": purpose,
+            }
+
+    for finding in findings:
+        suggestion = finding_requests.get(finding.rule_id)
+        if suggestion:
+            trigger, action, purpose = suggestion
+            requests.setdefault(
+                trigger,
+                {"trigger": trigger, "action": action, "purpose": purpose},
+            )
+
+    for issue in uncertainty:
+        if issue.startswith("consumer_example_corpus_not_declared_complete_for_"):
+            requests.setdefault(
+                "consumer_example_coverage_incomplete",
+                {
+                    "trigger": "consumer_example_coverage_incomplete",
+                    "action": (
+                        "Review the consumer's relied-upon input shapes and mark "
+                        "input_examples_complete only when the supplied examples "
+                        "cover that declared set; otherwise keep the result scoped "
+                        "to the examples observed."
+                    ),
+                    "purpose": "Make the limits of example-based compatibility explicit.",
+                },
+            )
+        elif issue.startswith("no_baseline_valid_examples_for_"):
+            requests.setdefault(
+                "baseline_examples_missing",
+                {
+                    "trigger": "baseline_examples_missing",
+                    "action": (
+                        "Provide at least one representative consumer input accepted "
+                        "by the baseline before using examples to assess the candidate."
+                    ),
+                    "purpose": "Establish a valid before-state for the compatibility claim.",
+                },
+            )
+
+    return [requests[key] for key in sorted(requests)]
 
 def compare_snapshots(
     baseline: dict[str, Any],
@@ -479,4 +677,5 @@ def compare_snapshots(
         findings=findings,
         summary=counts,
         notes=list(dict.fromkeys(notes + uncertainty)),
+        next_evidence=_build_next_evidence_requests(blockers, findings, uncertainty),
     )

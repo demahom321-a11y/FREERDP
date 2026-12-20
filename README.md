@@ -29,6 +29,8 @@ References:
 
 A context mismatch never becomes a release-attributed breaking verdict. This applies to protocol, client, transport, authorization, capture layer, server capability and server-instruction differences.
 
+Every comparison also emits deterministic `next_evidence` requests. An indeterminate report tells the operator the smallest additional capture or consumer example that could resolve the identified gap. These are instructions only: the CLI does not connect to servers, execute tools, or acquire credentials.
+
 ## Installation and quick start
 
 Python 3.11 or newer is required. The CI matrix validates Python 3.11 through 3.15.
