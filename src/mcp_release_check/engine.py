@@ -158,6 +158,26 @@ def compare_snapshots(
             baseline_instructions_present=old_instructions is not None,
             candidate_instructions_present=new_instructions is not None,
         )
+    left_capture = left_context.get("capture", {})
+    right_capture = right_context.get("capture", {})
+    left_provenance = left_capture.get("provenance", {})
+    right_provenance = right_capture.get("provenance", {})
+    left_tools_list = left_provenance.get("tools_list_response")
+    right_tools_list = right_provenance.get("tools_list_response")
+    if left_tools_list != right_tools_list and (
+        left_tools_list is not None or right_tools_list is not None
+    ):
+        uncertainty.append("tools_list_response_metadata_changed")
+        _make_finding(
+            findings,
+            "MRC-CHANGE-005",
+            "warning",
+            "The tools/list response metadata changed. Cache privacy scope, freshness "
+            "hints, or result classification may affect client behavior, but this release "
+            "check does not evaluate their runtime semantics.",
+            baseline_response_metadata=left_tools_list,
+            candidate_response_metadata=right_tools_list,
+        )
     if left_context["protocol_version"] != right_context["protocol_version"]:
         _make_finding(
             findings,
