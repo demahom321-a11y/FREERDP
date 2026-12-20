@@ -46,7 +46,7 @@ The current gate requires matching:
 - capture layer;
 - authorization profile ID and fingerprint.
 
-The server build is expected to change between baseline and candidate. An unknown build or unknown protocol revision prevents a release-level attribution. A catalog marked incomplete prevents conclusions about missing tools.
+The server build is expected to change between baseline and candidate. An unknown server build, malformed protocol revision, or unrecognized protocol revision prevents a release-level attribution. These values are retained as evidence gaps rather than rejected as malformed snapshot JSON. A catalog marked incomplete prevents conclusions about missing tools.
 
 A matching authorization fingerprint is still only supplied evidence. It does not prove that the server granted identical effective permissions.
 
