@@ -119,6 +119,7 @@ def _import_inspector(args: argparse.Namespace) -> int:
         tools_path=args.tools_list,
         server_info_path=args.server_info,
         server_identity=args.server_identity,
+        tools_list_metadata_path=args.tools_list_metadata_json,
         transport=args.transport,
         client_version=args.client_version,
         client_name=args.client_name,
