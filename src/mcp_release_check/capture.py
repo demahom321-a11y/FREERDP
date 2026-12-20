@@ -109,9 +109,7 @@ def build_inspector_snapshot(
 
     auth_profile = _require_text(authorization_profile, "authorization_profile")
     client_version = _require_text(client_version, "client_version")
-    collector_version = _require_text(
-        inspector_version or client_version, "inspector_version"
-    )
+    collector_version = _require_text(inspector_version or client_version, "inspector_version")
     if authorization_fingerprint is not None:
         authorization_fingerprint = _require_text(
             authorization_fingerprint, "authorization_fingerprint"
@@ -170,9 +168,9 @@ def build_inspector_snapshot(
                 "captured_at must include a timezone offset; "
                 "naive local timestamps are not accepted"
             )
-        normalized_capture_time = parsed_capture_time.astimezone(UTC).isoformat(
-            timespec="seconds"
-        ).replace("+00:00", "Z")
+        normalized_capture_time = (
+            parsed_capture_time.astimezone(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+        )
     imported_at = datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
     document = {
         "schema_version": 1,

@@ -279,9 +279,7 @@ def test_server_instructions_change_is_reported_as_out_of_scope():
     report = compare_snapshots(baseline, candidate, profile())
 
     assert report.status == "INDETERMINATE"
-    finding = next(
-        item for item in report.findings if item.rule_id == "MRC-CHANGE-004"
-    )
+    finding = next(item for item in report.findings if item.rule_id == "MRC-CHANGE-004")
     assert finding.level == "warning"
     assert finding.evidence["baseline_instructions_present"] is True
     assert finding.evidence["candidate_instructions_present"] is True
