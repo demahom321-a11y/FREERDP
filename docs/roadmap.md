@@ -23,7 +23,7 @@ MCP Release Check is an early Alpha. This roadmap is an engineering plan, not a 
 ## 0.2: make the evidence reproducible
 
 - [ ] Define a signed or externally archived capture bundle format; never store credentials.
-- [ ] Support multi-page tools/list catalogs only when every page is present and provenance is retained.
+- [x] Support multi-page tools/list catalogs only when every page is present and provenance is retained, through an offline JSON-RPC page-chain importer with per-page SHA-256 evidence.
 - [ ] Add a provenance verifier for source artifact hashes and capture metadata.
 - [ ] Add an optional schema-language inclusion oracle after measuring supported dialect behavior and determinism.
 - [ ] Add rule-level false-positive and false-negative fixtures drawn from reviewed real repositories.

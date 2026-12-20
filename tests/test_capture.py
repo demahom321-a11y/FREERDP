@@ -419,6 +419,40 @@ def test_multi_page_wire_import_rejects_path_escape(tmp_path):
         build_pages_snapshot(pages_manifest_path=tmp_path / "manifest.json")
 
 
+def test_multi_page_wire_import_rejects_symlink_escape(tmp_path):
+    source_dir = PAGES_FIXTURES
+    bundle_dir = tmp_path / "bundle"
+    bundle_dir.mkdir()
+    outside_request = tmp_path / "outside-request.json"
+    outside_request.write_text(
+        json.dumps(
+            {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+        ),
+        encoding="utf-8",
+    )
+    request_link = bundle_dir / "request-link.json"
+    try:
+        request_link.symlink_to(outside_request)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation is not available in this environment")
+
+    (bundle_dir / "page-001-response.json").write_bytes(
+        (source_dir / "page-001-response.json").read_bytes()
+    )
+    manifest = {
+        "format": "mcp-release-check.tools-list-pages",
+        "schema_version": 1,
+        "pages": [
+            {"request": "request-link.json", "response": "page-001-response.json"}
+        ],
+    }
+    manifest_path = bundle_dir / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="resolves outside the manifest directory"):
+        build_pages_snapshot(pages_manifest_path=manifest_path)
+
+
 def test_multi_page_wire_import_rejects_cursor_loop(tmp_path):
     source_dir = PAGES_FIXTURES
     manifest = json.loads((source_dir / "manifest.json").read_text(encoding="utf-8"))
