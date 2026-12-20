@@ -10,7 +10,7 @@ import hashlib
 import json
 import os
 import tempfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -38,16 +38,6 @@ def _safe_identity(value: str) -> str:
             "server_identity must not contain credentials, query parameters, or fragments"
         )
     return identity
-
-
-def _canonical_json_argument(value: str, label: str) -> dict[str, Any]:
-    try:
-        parsed = json.loads(value)
-    except json.JSONDecodeError as exc:
-        raise ValueError(f"{label} must be valid JSON: {exc.msg}") from exc
-    if not isinstance(parsed, dict):
-        raise ValueError(f"{label} must be a JSON object")
-    return parsed
 
 
 def build_inspector_snapshot(
@@ -139,7 +129,7 @@ def build_inspector_snapshot(
             "Inspector client configuration before relying on context comparability."
         )
 
-    captured_at = datetime.now(timezone.utc).isoformat(timespec="seconds").replace(
+    captured_at = datetime.now(UTC).isoformat(timespec="seconds").replace(
         "+00:00", "Z"
     )
     document = {
@@ -202,11 +192,12 @@ def write_snapshot(
             handle.write(payload)
             handle.flush()
             os.fsync(handle.fileno())
-        if destination.exists() and not overwrite:
-            raise FileExistsError(
-                f"{destination} appeared during import; refusing to replace it"
-            )
-        os.replace(temporary_name, destination)
+        if overwrite:
+            os.replace(temporary_name, destination)
+        else:
+            # Linking is atomic and fails if another writer created the path meanwhile.
+            os.link(temporary_name, destination)
+            os.unlink(temporary_name)
     except Exception:
         try:
             os.unlink(temporary_name)
