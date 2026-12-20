@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use MCP Release Check in research or software, please cite it as follows."
+title: "MCP Release Check"
+abstract: >-
+  An evidence-aware, local compatibility checker for Model Context Protocol
+  server tool-catalog releases. It compares versioned snapshots, evaluates
+  capture-context comparability, and reports consumer-linked compatibility
+  evidence using BREAKING, NO_BREAK_FOUND, and INDETERMINATE verdicts.
+type: software
+authors:
+  - family-names: Ouaroud
+    given-names: Mohamed
+    alias: demahom321-a11y
+version: 0.1.0
+license: MIT
+repository-code: "https://github.com/demahom321-a11y/mcp-tool-contract"

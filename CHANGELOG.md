@@ -16,6 +16,7 @@ Initial public prototype of MCP Release Check.
 - Added source-level server capability delta reporting and consumer/context regression cases.
 - Added strict local JSON Schema reference resolution, rejection of non-standard JSON numbers, and explicit findings for non-attributable tool removals and missing consumer dependencies.
 - Added a source-level competitive landscape and explicit product-boundary decision.
+- Added a community Code of Conduct, maintainer CODEOWNERS entry, and CITATION.cff metadata.
 - Added a passing controlled runtime comparison against mcpward 1.3.0 and CI preservation of hashed fixture evidence artifacts.
 - Added protocol-version-aware validation and evidence retention for modern tools/list resultType, cacheScope, and ttlMs metadata.
 - Added wheel/sdist builds and metadata validation to CI; the validator is pinned to Twine 7 for Core Metadata 2.5 compatibility.

@@ -9,7 +9,7 @@ description = "Evidence-aware compatibility checks for MCP server releases."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { file = "LICENSE" }
-authors = [{ name = "MCP Release Check maintainers" }]
+authors = [{ name = "Mohamed Ouaroud" }]
 keywords = ["mcp", "model-context-protocol", "compatibility", "json-schema", "release-engineering"]
 classifiers = [
   "Development Status :: 3 - Alpha",

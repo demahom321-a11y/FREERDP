@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for considering a contribution to MCP Release Check.
+Thank you for considering a contribution to MCP Release Check. By participating, you agree to follow the project [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Development setup
 
