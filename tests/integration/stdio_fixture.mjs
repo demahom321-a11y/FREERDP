@@ -44,9 +44,12 @@ function handleMessage(line) {
 
   const metadata = request.params?._meta ?? {};
   const requestVersion = metadata["io.modelcontextprotocol/protocolVersion"];
+  const allowLegacyClient = process.env.MCP_FIXTURE_ALLOW_LEGACY === "1";
+  const isLegacyRequest = requestVersion === undefined || requestVersion === "2025-11-25";
   if (
     request.method !== "initialize" &&
-    requestVersion !== "2026-07-28"
+    requestVersion !== "2026-07-28" &&
+    !(allowLegacyClient && isLegacyRequest)
   ) {
     send({
       jsonrpc: "2.0",
