@@ -44,6 +44,12 @@ def test_importer_converts_inspector_envelopes_to_valid_snapshot():
     assert document["context"]["capture"]["layer"] == "sdk"
     assert document["context"]["capture"]["catalog_complete"] is True
     assert document["context"]["capture"]["provenance"]["source"] == "mcp-inspector-cli"
+    assert document["context"]["capture"]["provenance"]["tools_list_response"] == {
+        "result_type": "complete",
+        "cache_scope": "private",
+        "ttl_ms": 0,
+        "has_next_cursor": False,
+    }
     assert "search" in {tool["name"] for tool in document["tools"]}
 
 
@@ -160,3 +166,57 @@ def test_importer_preserves_explicit_client_identity_name():
     document, _ = build_snapshot(client_name="custom-inspector-client")
 
     assert document["context"]["client"]["name"] == "custom-inspector-client"
+
+
+def test_modern_tools_list_requires_result_type_cache_scope_and_ttl(tmp_path):
+    source = json.loads((FIXTURES / "tools-list.json").read_text(encoding="utf-8"))
+    source["result"].pop("ttlMs")
+    tools_path = tmp_path / "modern-tools.json"
+    tools_path.write_text(json.dumps(source), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="missing required response metadata: ttlMs"):
+        build_snapshot(tools_path=tools_path)
+
+
+def test_modern_tools_list_rejects_invalid_cache_scope(tmp_path):
+    source = json.loads((FIXTURES / "tools-list.json").read_text(encoding="utf-8"))
+    source["result"]["cacheScope"] = "shared"
+    tools_path = tmp_path / "invalid-cache-scope.json"
+    tools_path.write_text(json.dumps(source), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="cacheScope must be public or private"):
+        build_snapshot(tools_path=tools_path)
+
+
+def test_modern_tools_list_rejects_boolean_ttl(tmp_path):
+    source = json.loads((FIXTURES / "tools-list.json").read_text(encoding="utf-8"))
+    source["result"]["ttlMs"] = True
+    tools_path = tmp_path / "invalid-ttl.json"
+    tools_path.write_text(json.dumps(source), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="ttlMs must be a non-negative integer"):
+        build_snapshot(tools_path=tools_path)
+
+
+def test_legacy_tools_list_keeps_backward_compatibility_without_modern_cache_fields(
+    tmp_path,
+):
+    source = json.loads((FIXTURES / "tools-list.json").read_text(encoding="utf-8"))
+    for field in ("resultType", "cacheScope", "ttlMs"):
+        source["result"].pop(field)
+    tools_path = tmp_path / "legacy-tools.json"
+    tools_path.write_text(json.dumps(source), encoding="utf-8")
+
+    document, _ = build_snapshot(
+        tools_path=tools_path,
+        protocol_version_override="2025-11-25",
+        protocol_era="legacy",
+    )
+
+    assert document["context"]["capture"]["catalog_complete"] is True
+    assert document["context"]["capture"]["provenance"]["tools_list_response"] == {
+        "result_type": None,
+        "cache_scope": None,
+        "ttl_ms": None,
+        "has_next_cursor": False,
+    }
