@@ -102,7 +102,8 @@ def test_incomplete_candidate_catalog_cannot_prove_tool_removal():
     report = compare_snapshots(baseline, candidate, consumer)
 
     assert report.status == "INDETERMINATE"
-    assert "catalog_incomplete" in report.blockers
+    assert report.comparable is True
+    assert any(item.rule_id == "MRC-EVIDENCE-001" for item in report.findings)
     assert not any(item.rule_id == "MRC-COMPAT-001" for item in report.findings)
 
 
@@ -136,3 +137,29 @@ def test_output_schema_change_is_not_asserted_as_runtime_break():
 
     assert report.status == "INDETERMINATE"
     assert any(item.rule_id == "MRC-EVIDENCE-003" for item in report.findings)
+
+
+def test_partial_catalog_does_not_hide_regression_in_common_observed_tool():
+    baseline = snapshot()
+    candidate = snapshot(
+        server_version="1.1.0",
+        complete=False,
+        schema={
+            "type": "object",
+            "properties": {
+                "query": {"type": "string"},
+                "limit": {"type": "integer", "minimum": 1},
+            },
+            "required": ["query", "limit"],
+            "additionalProperties": False,
+        },
+    )
+    consumer = profile(
+        examples=[{"id": "known-query", "tool": "search", "input": {"query": "mcp"}}]
+    )
+
+    report = compare_snapshots(baseline, candidate, consumer)
+
+    assert report.status == "BREAKING"
+    assert report.comparable is True
+    assert any(item.rule_id == "MRC-EVIDENCE-006" for item in report.findings)
