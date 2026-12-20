@@ -13,6 +13,7 @@ This catalog describes the first implemented comparison rules. Rule IDs are stab
 | MRC-EVIDENCE-003 | warning | A declared output schema changed. | Does not prove runtime output changed. |
 | MRC-EVIDENCE-004 | note | A supplied input example was not accepted by the baseline. | It cannot serve as regression evidence. |
 | MRC-EVIDENCE-005 | warning | An input schema changed without consumer examples. | Compatibility remains unknown. |
+| MRC-EVIDENCE-006 | warning | One or both catalogs are incomplete; absence-based conclusions are withheld while common observed tools can still be evaluated. | Does not establish that the catalog contains every tool. |
 | MRC-CHANGE-001 | note | A tool was added. | Additions are not automatically non-breaking for every consumer. |
 | MRC-CHANGE-002 | note | A declared input schema changed. | Raw schema change is not itself proof of a breaking input. |
 
