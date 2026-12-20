@@ -268,3 +268,20 @@ def test_consumer_tool_absent_from_both_catalogs_is_indeterminate():
 
     assert report.status == "INDETERMINATE"
     assert any(item.rule_id == "MRC-EVIDENCE-007" for item in report.findings)
+
+
+def test_server_instructions_change_is_reported_as_out_of_scope():
+    baseline = snapshot()
+    candidate = snapshot(server_version="1.1.0")
+    baseline["context"]["server_instructions"] = "Read records only."
+    candidate["context"]["server_instructions"] = "Read and update records."
+
+    report = compare_snapshots(baseline, candidate, profile())
+
+    assert report.status == "INDETERMINATE"
+    finding = next(
+        item for item in report.findings if item.rule_id == "MRC-CHANGE-004"
+    )
+    assert finding.level == "warning"
+    assert finding.evidence["baseline_instructions_present"] is True
+    assert finding.evidence["candidate_instructions_present"] is True
