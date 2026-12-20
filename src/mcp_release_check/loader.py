@@ -110,18 +110,15 @@ def parse_snapshot(
     server_version = _require_text(
         context.get("server_version"), f"{source}.context.server_version"
     )
-    if server_version.lower() in {"unknown", "unspecified"}:
-        raise ValueError(f"{source}.context.server_version must identify a known build")
 
     protocol_version = _require_text(
         context.get("protocol_version"), f"{source}.context.protocol_version"
     )
     try:
         parsed_date = date.fromisoformat(protocol_version)
-    except ValueError as exc:
-        raise ValueError(f"{source}.context.protocol_version must use YYYY-MM-DD format") from exc
-    if parsed_date.isoformat() != protocol_version:
-        raise ValueError(f"{source}.context.protocol_version must use canonical YYYY-MM-DD format")
+        protocol_version_valid = parsed_date.isoformat() == protocol_version
+    except ValueError:
+        protocol_version_valid = False
 
     client = _require_mapping(context.get("client"), f"{source}.context.client")
     _require_text(client.get("name"), f"{source}.context.client.name")
@@ -170,7 +167,9 @@ def parse_snapshot(
         "tools": tools,
         "digest": digest,
         "source": source,
-        "protocol_known": protocol_version in KNOWN_PROTOCOL_VERSIONS,
+        "protocol_known": protocol_version_valid
+        and protocol_version in KNOWN_PROTOCOL_VERSIONS,
+        "protocol_version_valid": protocol_version_valid,
     }
 
 
