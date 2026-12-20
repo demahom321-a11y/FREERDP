@@ -5,6 +5,7 @@
       "version": "1.2.3"
     },
     "protocolVersion": "2026-07-28",
+    "instructions": "Read-only fixture server.",
     "capabilities": {
       "tools": {}
     }

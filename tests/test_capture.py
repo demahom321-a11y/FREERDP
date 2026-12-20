@@ -22,7 +22,6 @@ def build_snapshot(tools_name="tools-list.json", **overrides):
         "authorization_profile": "fixture-public",
         "client_capabilities": {},
         "authorization_fingerprint": "sha256:fixture-profile",
-        "inspector_version": "0.20.0",
         "protocol_era": "modern",
     }
     args.update(overrides)
@@ -36,6 +35,10 @@ def test_importer_converts_inspector_envelopes_to_valid_snapshot():
     assert document["context"]["server_identity"] == "fixture://search-server"
     assert document["context"]["server_version"] == "1.2.3"
     assert document["context"]["server_capabilities"] == {"tools": {}}
+    assert document["context"]["server_instructions"] == "Read-only fixture server."
+    assert document["context"]["capture"]["captured_at"] is None
+    assert document["context"]["capture"]["imported_at"].endswith("Z")
+    assert document["context"]["capture"]["provenance"]["collector_version"] == "0.20.0"
     assert document["context"]["protocol_version"] == "2026-07-28"
     assert document["context"]["client"]["name"] == "MCP Inspector CLI"
     assert document["context"]["capture"]["layer"] == "sdk"
@@ -134,3 +137,20 @@ def test_import_inspector_cli_command_writes_a_snapshot(tmp_path, capsys):
     assert "Client capabilities defaulted to an empty object" in captured.err
     assert output.exists()
     assert load_snapshot(output)["context"]["protocol_version"] == "2026-07-28"
+
+
+def test_operator_capture_time_is_normalized_and_kept_separate_from_import_time():
+    document, _ = build_snapshot(captured_at="2026-12-20T14:00:00+01:00")
+
+    assert document["context"]["capture"]["captured_at"] == "2026-12-20T13:00:00Z"
+    assert document["context"]["capture"]["imported_at"].endswith("Z")
+
+
+def test_capture_time_requires_timezone():
+    with pytest.raises(ValueError, match="must include a timezone offset"):
+        build_snapshot(captured_at="2026-12-20T14:00:00")
+
+
+def test_capture_time_rejects_malformed_iso_timestamp():
+    with pytest.raises(ValueError, match="ISO 8601"):
+        build_snapshot(captured_at="yesterday")

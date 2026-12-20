@@ -58,8 +58,9 @@ def build_inspector_snapshot(
     authorization_fingerprint: str | None = None,
     server_version_override: str | None = None,
     protocol_version_override: str | None = None,
-    inspector_version: str = "unknown",
+    inspector_version: str | None = None,
     protocol_era: str = "auto",
+    captured_at: str | None = None,
 ) -> tuple[dict[str, Any], list[str]]:
     """Build and validate a snapshot from saved Inspector JSON output files."""
     if transport not in {"stdio", "http"}:
@@ -102,10 +103,15 @@ def build_inspector_snapshot(
     capabilities = info_result.get("capabilities")
     if not isinstance(capabilities, dict):
         capabilities = {}
+    server_instructions = info_result.get("instructions")
+    if server_instructions is not None and not isinstance(server_instructions, str):
+        server_instructions = None
 
     auth_profile = _require_text(authorization_profile, "authorization_profile")
     client_version = _require_text(client_version, "client_version")
-    inspector_version = _require_text(inspector_version, "inspector_version")
+    collector_version = _require_text(
+        inspector_version or client_version, "inspector_version"
+    )
     if authorization_fingerprint is not None:
         authorization_fingerprint = _require_text(
             authorization_fingerprint, "authorization_fingerprint"
@@ -149,13 +155,31 @@ def build_inspector_snapshot(
             "Inspector client configuration before relying on context comparability."
         )
 
-    captured_at = datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+    normalized_capture_time = None
+    if captured_at is not None:
+        try:
+            parsed_capture_time = datetime.fromisoformat(
+                _require_text(captured_at, "captured_at").replace("Z", "+00:00")
+            )
+        except ValueError as exc:
+            raise ValueError(
+                "captured_at must be an ISO 8601 timestamp with an explicit timezone"
+            ) from exc
+        if parsed_capture_time.tzinfo is None:
+            raise ValueError(
+                "captured_at must include a timezone offset; naive local timestamps are not accepted"
+            )
+        normalized_capture_time = parsed_capture_time.astimezone(UTC).isoformat(
+            timespec="seconds"
+        ).replace("+00:00", "Z")
+    imported_at = datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
     document = {
         "schema_version": 1,
         "context": {
             "server_identity": _safe_identity(server_identity),
             "server_name": server_name,
             "server_capabilities": capabilities,
+            "server_instructions": server_instructions,
             "server_version": _require_text(str(server_version), "server_version"),
             "protocol_version": _require_text(str(protocol_version), "protocol_version"),
             "client": {
@@ -171,10 +195,11 @@ def build_inspector_snapshot(
             "capture": {
                 "layer": "sdk",
                 "catalog_complete": not has_more_pages,
-                "captured_at": captured_at,
+                "captured_at": normalized_capture_time,
+                "imported_at": imported_at,
                 "provenance": {
                     "source": "mcp-inspector-cli",
-                    "collector_version": inspector_version,
+                    "collector_version": collector_version,
                     "requested_protocol_era": protocol_era,
                     "artifacts": {
                         "tools_list_sha256": hashlib.sha256(tools_raw).hexdigest(),

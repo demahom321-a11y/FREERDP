@@ -84,8 +84,11 @@ def _parser() -> argparse.ArgumentParser:
     )
     importer.add_argument(
         "--inspector-version",
-        default="unknown",
-        help="MCP Inspector CLI version (defaults to unknown)",
+        help="collector version; defaults to --client-version",
+    )
+    importer.add_argument(
+        "--captured-at",
+        help="optional ISO 8601 capture timestamp with timezone; separate from import time",
     )
     importer.add_argument(
         "--protocol-era",
@@ -120,6 +123,7 @@ def _import_inspector(args: argparse.Namespace) -> int:
         protocol_version_override=args.protocol_version,
         inspector_version=args.inspector_version,
         protocol_era=args.protocol_era,
+        captured_at=args.captured_at,
     )
     destination = write_snapshot(document, args.output, overwrite=args.force)
     complete = document["context"]["capture"]["catalog_complete"]

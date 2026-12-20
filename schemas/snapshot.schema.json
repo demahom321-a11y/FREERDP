@@ -101,7 +101,10 @@
               "type": "boolean"
             },
             "captured_at": {
-              "type": "string"
+              "type": [
+                "string",
+                "null"
+              ]
             },
             "notes": {
               "type": "string"
@@ -139,6 +142,10 @@
                   "additionalProperties": true
                 }
               }
+            },
+            "imported_at": {
+              "type": "string",
+              "format": "date-time"
             }
           },
           "additionalProperties": true
@@ -149,6 +156,12 @@
         },
         "server_capabilities": {
           "type": "object"
+        },
+        "server_instructions": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "additionalProperties": true

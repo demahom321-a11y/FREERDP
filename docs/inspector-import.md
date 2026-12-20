@@ -8,12 +8,19 @@ The Inspector CLI supports machine-readable JSON output for initialize and tools
 
 Use the same server target, configuration, transport, authorization profile, Inspector version, and protocol-era setting for both commands. The examples below request the modern 2026-07-28 protocol era.
 
-For an HTTP server:
+For an HTTP server, use the official npm package entry point:
 
-    mcp-inspector --cli --server-url "$MCP_SERVER_URL" --transport http --protocol-era modern --method initialize --format json > inspector-initialize.json
-    mcp-inspector --cli --server-url "$MCP_SERVER_URL" --transport http --protocol-era modern --method tools/list --format json > inspector-tools.json
+    npx @modelcontextprotocol/inspector --cli --server-url "$MCP_SERVER_URL" --transport http --protocol-era modern --method initialize --format json > inspector-initialize.json
+    npx @modelcontextprotocol/inspector --cli --server-url "$MCP_SERVER_URL" --transport http --protocol-era modern --method tools/list --format json > inspector-tools.json
 
-For a stdio server, substitute the same reviewed command and arguments for the server URL. Remember that a stdio capture starts the supplied command. Do not run an untrusted server command in a privileged environment.
+For a stdio server, pass the same reviewed command and arguments after --cli:
+
+    npx @modelcontextprotocol/inspector --cli node build/index.js --protocol-era modern --method initialize --format json > inspector-initialize.json
+    npx @modelcontextprotocol/inspector --cli node build/index.js --protocol-era modern --method tools/list --format json > inspector-tools.json
+
+Inspector's --format json writes one JSON envelope to stdout; the importer accepts its result object. The current importer supports stdio and Streamable HTTP (transport http). Legacy SSE transport is not yet supported by this adapter.
+
+The two commands create separate Inspector connections. Keep the server build and all context dimensions stable between them. A stdio capture starts the supplied command; do not run an untrusted server command in a privileged environment.
 
 Do not put access tokens in command-line arguments, saved JSON files, or this repository. Use the Inspector's supported secure configuration and stored-auth mechanisms. The two commands start separate Inspector connections, so only compare the resulting snapshots when the server build and capture context remained stable between them.
 
@@ -25,6 +32,7 @@ Do not put access tokens in command-line arguments, saved JSON files, or this re
       --server-identity "https://example.test/mcp" \
       --transport http \
       --client-version "YOUR_INSPECTOR_VERSION" \
+      --captured-at "2026-12-20T13:00:00Z" \
       --authorization-profile "production-read-only" \
       --authorization-fingerprint "sha256:YOUR_NON_SECRET_CONTEXT_FINGERPRINT" \
       --protocol-era modern \
@@ -35,11 +43,11 @@ The importer records:
 - the server identity and transport supplied by the operator;
 - the Inspector client version and declared capabilities supplied to the importer;
 - the authorization profile label and optional non-secret fingerprint;
-- hashes of both source capture files, capture timestamp, and the Inspector collector version.
+- hashes of both source capture files, the source capture time when supplied, the separate import time, and the Inspector collector version (defaults to --client-version).
 
 The importer does not store raw headers, OAuth tokens, cookies, or source JSON envelopes. Do not put secret material into the server identity, profile label, or fingerprint.
 
-The client capability object defaults to empty and emits a warning. Server capabilities from initialize are retained separately in the snapshot; changes outside the tools surface are reported as an indeterminate analysis scope. Supply a JSON object explicitly when the Inspector run advertised additional capabilities:
+The client capability object defaults to empty and emits a warning. The captured_at value is null unless the operator supplies --captured-at; imported_at is generated when the local import takes place and must not be mistaken for the original capture time. Server capabilities from initialize are retained separately in the snapshot; changes outside the tools surface are reported as an indeterminate analysis scope. Supply a JSON object explicitly when the Inspector run advertised additional capabilities:
 
     --client-capabilities-json '{"experimental": {"someCapability": true}}'
 
@@ -69,4 +77,4 @@ An absent authorization fingerprint, unknown server build, malformed or unsuppor
 - External $ref and $dynamicRef retrieval remains disabled.
 - Existing output files are not overwritten unless --force is explicitly supplied.
 
-The test fixtures in tests/fixtures/inspector/ are synthetic protocol-shaped samples, not captures from a live third-party server.
+The test fixtures in tests/fixtures/inspector/ are synthetic protocol-shaped samples, not captures from a live third-party server. Inspector CLI requires a supported Node.js runtime; consult its current CLI README for the supported Node versions.

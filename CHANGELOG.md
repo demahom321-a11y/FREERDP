@@ -17,6 +17,7 @@ Initial public prototype of MCP Release Check.
 - Added strict local JSON Schema reference resolution, rejection of non-standard JSON numbers, and explicit findings for non-attributable tool removals and missing consumer dependencies.
 - Added a source-level competitive landscape and explicit product-boundary decision.
 - Added wheel/sdist builds and metadata validation to CI; the validator is pinned to Twine 7 for Core Metadata 2.5 compatibility.
+- Separated original capture time from local import time in Inspector provenance and preserved server-provided instructions as an independently analyzed surface.
 - Expanded the CI matrix to Python 3.14 and 3.15, pinned GitHub Actions to immutable commit SHAs, added sdist/wheel and Twine checks, and made INDETERMINATE the default release-gate policy.
 
 This is an experimental alpha. Snapshot format and finding semantics may change before 1.0. The release has not been published to PyPI and no Git tag has been created.

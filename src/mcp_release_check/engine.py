@@ -145,6 +145,19 @@ def compare_snapshots(
             baseline_capabilities=old_server_capabilities,
             candidate_capabilities=new_server_capabilities,
         )
+    old_instructions = left_context.get("server_instructions")
+    new_instructions = right_context.get("server_instructions")
+    if old_instructions != new_instructions:
+        uncertainty.append("server_instructions_changed")
+        _make_finding(
+            findings,
+            "MRC-CHANGE-004",
+            "warning",
+            "Server-provided instructions changed. Their behavioral impact is outside the "
+            "current tool-contract analysis scope.",
+            baseline_instructions_present=old_instructions is not None,
+            candidate_instructions_present=new_instructions is not None,
+        )
     if left_context["protocol_version"] != right_context["protocol_version"]:
         _make_finding(
             findings,
