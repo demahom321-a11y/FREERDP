@@ -53,9 +53,7 @@ def _same_json(left: Any, right: Any) -> bool:
 
 def _json_path(path: Any) -> str:
     parts = [str(part) for part in path]
-    return "$" + "".join(
-        f"[{part}]" if part.isdigit() else f".{part}" for part in parts
-    )
+    return "$" + "".join(f"[{part}]" if part.isdigit() else f".{part}" for part in parts)
 
 
 def _context_blockers(baseline: dict[str, Any], candidate: dict[str, Any]) -> list[str]:
@@ -91,9 +89,7 @@ def _context_blockers(baseline: dict[str, Any], candidate: dict[str, Any]) -> li
     ].lower() in {"unknown", "unspecified"}:
         blockers.append("server_build_unknown")
 
-    if not left["capture"]["catalog_complete"] or not right["capture"][
-        "catalog_complete"
-    ]:
+    if not left["capture"]["catalog_complete"] or not right["capture"]["catalog_complete"]:
         blockers.append("catalog_incomplete")
 
     return list(dict.fromkeys(blockers))
@@ -294,8 +290,7 @@ def compare_snapshots(
                     findings,
                     "MRC-COMPAT-003",
                     "error" if attributable else "warning",
-                    "A consumer input accepted by the baseline is rejected by the "
-                    "candidate schema."
+                    "A consumer input accepted by the baseline is rejected by the candidate schema."
                     if attributable
                     else "A consumer input regression was observed, but capture "
                     "contexts differ, so it cannot be attributed to this release.",
@@ -321,9 +316,7 @@ def compare_snapshots(
             elif baseline_valid_examples == 0:
                 uncertainty.append(f"no_baseline_valid_examples_for_{name}")
             elif not profile["input_examples_complete"]:
-                uncertainty.append(
-                    f"consumer_example_corpus_not_declared_complete_for_{name}"
-                )
+                uncertainty.append(f"consumer_example_corpus_not_declared_complete_for_{name}")
 
     if left_context["capture"]["layer"] != right_context["capture"]["layer"]:
         uncertainty.append("capture_layers_are_not_equivalent")
