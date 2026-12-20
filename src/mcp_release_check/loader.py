@@ -165,7 +165,7 @@ def _resolve_local_reference(
                 raise ValueError(f"{label}: local {keyword} {reference!r} does not resolve")
         return
 
-    if any(node.get("$anchor") == fragment or node.get("$dynamicAnchor") == fragment for node in nodes):
+    if any(fragment in {node.get("$anchor"), node.get("$dynamicAnchor")} for node in nodes):
         return
     raise ValueError(f"{label}: local {keyword} {reference!r} does not resolve")
 
