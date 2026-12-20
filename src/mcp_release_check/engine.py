@@ -9,8 +9,6 @@ from typing import Any
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 
-from mcp_release_check.loader import KNOWN_PROTOCOL_VERSIONS
-
 
 @dataclass
 class Finding:
