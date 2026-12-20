@@ -51,6 +51,7 @@ def build_inspector_snapshot(
     tools_path: str | Path,
     server_info_path: str | Path,
     server_identity: str,
+    tools_list_metadata_path: str | Path | None = None,
     transport: str,
     client_version: str,
     authorization_profile: str,
@@ -74,6 +75,29 @@ def build_inspector_snapshot(
     tools_result = _unwrap_result(tools_value, "tools-list capture")
     info_result = _unwrap_result(info_value, "server-info capture")
 
+    tools_metadata_result: dict[str, Any] = {}
+    tools_metadata_raw: bytes | None = None
+    if tools_list_metadata_path is not None:
+        metadata_value, tools_metadata_raw = _read_json(Path(tools_list_metadata_path))
+        tools_metadata_result = _unwrap_result(
+            metadata_value, "raw tools-list response metadata"
+        )
+
+    def response_field(name: str) -> Any:
+        cli_has_value = name in tools_result
+        wire_has_value = name in tools_metadata_result
+        cli_value = tools_result.get(name)
+        wire_value = tools_metadata_result.get(name)
+        if cli_has_value and wire_has_value and cli_value != wire_value:
+            raise ValueError(
+                f"tools-list {name} differs between Inspector output and wire metadata"
+            )
+        if cli_has_value:
+            return cli_value
+        if wire_has_value:
+            return wire_value
+        return None
+
     tools = tools_result.get("tools")
     if not isinstance(tools, list):
         raise ValueError(
@@ -81,14 +105,14 @@ def build_inspector_snapshot(
             "use Inspector --method tools/list --format json"
         )
 
-    next_cursor = tools_result.get("nextCursor")
+    next_cursor = response_field("nextCursor")
     if next_cursor is not None and not isinstance(next_cursor, str):
         raise ValueError("tools-list nextCursor must be a string when present")
     has_more_pages = isinstance(next_cursor, str) and bool(next_cursor.strip())
 
-    result_type = tools_result.get("resultType")
-    cache_scope = tools_result.get("cacheScope")
-    ttl_ms = tools_result.get("ttlMs")
+    result_type = response_field("resultType")
+    cache_scope = response_field("cacheScope")
+    ttl_ms = response_field("ttlMs")
     if result_type is not None and (
         not isinstance(result_type, str) or not result_type.strip()
     ):
@@ -135,7 +159,9 @@ def build_inspector_snapshot(
             joined = ", ".join(missing_fields)
             raise ValueError(
                 "MCP 2026-07-28 tools/list capture is missing required response "
-                f"metadata: {joined}"
+                f"metadata: {joined}. MCP Inspector CLI projects tools/list to a "
+                "tools-only object; supply --tools-list-metadata-json with the "
+                "unmodified result object captured from the matching JSON-RPC response."
             )
 
     server_name = server_info.get("name")
@@ -244,9 +270,21 @@ def build_inspector_snapshot(
                     "collector_version": collector_version,
                     "requested_protocol_era": protocol_era,
                     "tools_list_response": tools_list_response,
+                    "tools_list_metadata_source": (
+                        "wire-sidecar" if tools_metadata_raw is not None else "inspector-output"
+                    ),
                     "artifacts": {
                         "tools_list_sha256": hashlib.sha256(tools_raw).hexdigest(),
                         "server_info_sha256": hashlib.sha256(info_raw).hexdigest(),
+                        **(
+                            {
+                                "tools_list_metadata_sha256": hashlib.sha256(
+                                    tools_metadata_raw
+                                ).hexdigest()
+                            }
+                            if tools_metadata_raw is not None
+                            else {}
+                        ),
                     },
                 },
             },
