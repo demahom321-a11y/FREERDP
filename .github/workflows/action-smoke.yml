@@ -1,0 +1,66 @@
+name: Composite action smoke test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - action.yml
+      - src/**
+      - pyproject.toml
+      - examples/**
+      - .github/workflows/action-smoke.yml
+  pull_request:
+    paths:
+      - action.yml
+      - src/**
+      - pyproject.toml
+      - examples/**
+      - .github/workflows/action-smoke.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run the local composite action
+        id: compare
+        uses: ./
+        with:
+          baseline: examples/baseline.snapshot.json
+          candidate: examples/candidate.snapshot.json
+          consumer-profile: examples/consumer-profile.json
+          fail-on: NEVER
+
+      - name: Verify action outputs and report files
+        env:
+          VERDICT: ${{ steps.compare.outputs.verdict }}
+          COMPARABLE: ${{ steps.compare.outputs.comparable }}
+          JSON_REPORT: ${{ steps.compare.outputs.json-report }}
+          SARIF_REPORT: ${{ steps.compare.outputs.sarif-report }}
+        run: |
+          set -euo pipefail
+          test "$VERDICT" = "BREAKING"
+          test "$COMPARABLE" = "true"
+          test -s "$JSON_REPORT"
+          test -s "$SARIF_REPORT"
+          python - "$JSON_REPORT" "$SARIF_REPORT" <<'PY'
+          import json
+          import sys
+          with open(sys.argv[1], encoding="utf-8") as handle:
+              report = json.load(handle)
+          with open(sys.argv[2], encoding="utf-8") as handle:
+              sarif = json.load(handle)
+          assert report["status"] == "BREAKING"
+          assert sarif["version"] == "2.1.0"
+          assert len(sarif["runs"]) == 1
+          print("Composite action smoke test passed.")
+          PY
