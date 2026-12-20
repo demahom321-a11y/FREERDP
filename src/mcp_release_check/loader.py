@@ -100,14 +100,18 @@ def _validate_schema(schema: Any, label: str) -> None:
         ) from exc
 
 
-def parse_snapshot(value: Any, raw: bytes | None = None, source: str = "snapshot") -> dict[str, Any]:
+def parse_snapshot(
+    value: Any, raw: bytes | None = None, source: str = "snapshot"
+) -> dict[str, Any]:
     document = _require_mapping(value, source)
     if document.get("schema_version") != 1:
         raise ValueError(f"{source}: schema_version must be 1")
 
     context = _require_mapping(document.get("context"), f"{source}.context")
     _require_text(context.get("server_identity"), f"{source}.context.server_identity")
-    server_version = _require_text(context.get("server_version"), f"{source}.context.server_version")
+    server_version = _require_text(
+        context.get("server_version"), f"{source}.context.server_version"
+    )
     if server_version.lower() in {"unknown", "unspecified"}:
         raise ValueError(f"{source}.context.server_version must identify a known build")
 
