@@ -22,6 +22,7 @@ This catalog describes the first implemented comparison rules. Rule IDs are stab
 | MRC-CHANGE-002 | note | A declared input schema changed. | Raw schema change is not itself proof of a breaking input. |
 | MRC-CHANGE-003 | warning | Server-declared capabilities changed outside the compared tool-catalog scope. | Resource, prompt, and other capability impacts are not analyzed by this release. |
 | MRC-CHANGE-004 | warning | Server-provided instructions changed. | Behavioral impact of instructions is not evaluated by the tool-contract engine. |
+| MRC-CHANGE-005 | warning | tools/list result classification or cache metadata changed. | Cache privacy scope, freshness, and runtime effects are not fully analyzed in this release. |
 
 ## Severity and verdict policy
 
