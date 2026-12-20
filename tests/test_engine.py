@@ -183,3 +183,59 @@ def test_invalid_protocol_revision_is_indeterminate_not_parse_failure():
     assert report.status == "INDETERMINATE"
     assert "invalid_protocol_revision" in report.blockers
     assert any(item.rule_id == "MRC-CONTEXT-003" for item in report.findings)
+
+
+def test_authorization_context_mismatch_with_input_regression_is_indeterminate():
+    baseline = snapshot()
+    candidate = snapshot(
+        server_version="1.1.0",
+        schema={
+            "type": "object",
+            "properties": {
+                "query": {"type": "string"},
+                "limit": {"type": "integer", "minimum": 1},
+            },
+            "required": ["query", "limit"],
+            "additionalProperties": False,
+        },
+    )
+    candidate["context"]["authorization"] = {
+        "profile_id": "admin-fixture",
+        "fingerprint": "sha256:different-profile",
+    }
+    consumer = profile(
+        examples=[{"id": "known-query", "tool": "search", "input": {"query": "mcp"}}]
+    )
+
+    report = compare_snapshots(baseline, candidate, consumer)
+
+    assert report.status == "INDETERMINATE"
+    assert report.comparable is False
+    assert "authorization_context_mismatch" in report.blockers
+    finding = next(
+        item for item in report.findings if item.rule_id == "MRC-COMPAT-003"
+    )
+    assert finding.level == "warning"
+    assert finding.evidence["baseline_accepted"] is True
+    assert finding.evidence["candidate_accepted"] is False
+
+
+def test_server_capability_change_is_not_silently_ignored():
+    baseline = snapshot()
+    candidate = snapshot(server_version="1.1.0")
+    candidate["context"]["server_capabilities"] = {
+        "tools": {},
+        "resources": {"subscribe": True},
+    }
+    report = compare_snapshots(baseline, candidate, profile())
+    assert report.status == "INDETERMINATE"
+    assert any(item.rule_id == "MRC-CHANGE-003" for item in report.findings)
+
+
+def test_client_capability_context_mismatch_prevents_release_attribution():
+    baseline = snapshot()
+    candidate = snapshot(server_version="1.1.0")
+    candidate["context"]["client"]["capabilities"] = {"sampling": {}}
+    report = compare_snapshots(baseline, candidate, profile())
+    assert report.status == "INDETERMINATE"
+    assert "client_context_mismatch" in report.blockers

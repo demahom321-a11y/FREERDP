@@ -146,6 +146,9 @@
         "server_name": {
           "type": "string",
           "minLength": 1
+        },
+        "server_capabilities": {
+          "type": "object"
         }
       },
       "additionalProperties": true

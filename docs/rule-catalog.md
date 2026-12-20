@@ -5,7 +5,9 @@ This catalog describes the first implemented comparison rules. Rule IDs are stab
 | Rule ID | Level | Meaning | Limitation |
 |---|---|---|---|
 | MRC-CONTEXT-001 | warning | Protocol revisions differ; do not attribute observed differences to the server release. | Does not establish which side is correct. |
-| MRC-CONTEXT-002 | warning | A comparability dimension differs or is incomplete. | User-supplied context may itself be inaccurate. |\n| MRC-CONTEXT-003 | warning | Protocol revision is malformed or unrecognized by this analyzer release. | A future protocol revision may be valid but not yet supported by this release. |\n| MRC-CONTEXT-004 | warning | Server build identity is unknown. | Cannot attribute changes to a specific server release. |
+| MRC-CONTEXT-002 | warning | A comparability dimension differs or is incomplete. | User-supplied context may itself be inaccurate. |
+| MRC-CONTEXT-003 | warning | Protocol revision is malformed or unrecognized by this analyzer release. | A future protocol revision may be valid but not yet supported by this release. |
+| MRC-CONTEXT-004 | warning | Server build identity is unknown. | Cannot attribute changes to a specific server release. |
 | MRC-COMPAT-001 | error | A required consumer tool is absent from a complete candidate catalog. | Requires a complete consumer dependency profile. |
 | MRC-COMPAT-003 | error | A consumer input accepted by the baseline is rejected by the candidate. | Proves only the supplied input instance. |
 | MRC-EVIDENCE-001 | warning | A missing tool cannot be confirmed because a catalog is incomplete. | Does not prove the tool still exists. |
@@ -16,6 +18,7 @@ This catalog describes the first implemented comparison rules. Rule IDs are stab
 | MRC-EVIDENCE-006 | warning | One or both catalogs are incomplete; absence-based conclusions are withheld while common observed tools can still be evaluated. | Does not establish that the catalog contains every tool. |
 | MRC-CHANGE-001 | note | A tool was added. | Additions are not automatically non-breaking for every consumer. |
 | MRC-CHANGE-002 | note | A declared input schema changed. | Raw schema change is not itself proof of a breaking input. |
+| MRC-CHANGE-003 | warning | Server-declared capabilities changed outside the compared tool-catalog scope. | Resource, prompt, and other capability impacts are not analyzed by this release. |
 
 ## Severity and verdict policy
 

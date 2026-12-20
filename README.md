@@ -72,6 +72,7 @@ Each snapshot contains:
 - context.server_identity and context.server_version.
 - context.protocol_version.
 - context.client: name, version, and declared capabilities.
+- context.server_capabilities: capabilities reported by the server's initialize response.
 - context.transport.
 - context.authorization: a profile label and optional fingerprint.
 - context.capture: capture layer (wire, sdk, or manual) and catalog_complete.
@@ -143,3 +144,23 @@ Use the official MCP Inspector CLI to save initialize and tools/list JSON output
 The importer records source-file SHA-256 digests and context metadata. It refuses to store URL credentials or query strings, and marks a catalog incomplete when the Inspector output contains nextCursor. It does not execute Inspector, start a server, or perform network requests. See [the full capture guide](docs/inspector-import.md).
 
 Live collection is a separate, operator-run MCP Inspector CLI operation. Keep the server build and capture context stable between the initialize and tools/list captures.
+
+
+## Import a saved MCP Inspector capture
+
+Use the official MCP Inspector CLI to save initialize and tools/list JSON outputs, then import them locally:
+
+    mcp-release-check import-inspector \
+      inspector-tools.json \
+      inspector-initialize.json \
+      --server-identity "https://example.test/mcp" \
+      --transport http \
+      --client-version "YOUR_INSPECTOR_VERSION" \
+      --authorization-profile "production-read-only" \
+      --authorization-fingerprint "sha256:NON_SECRET_CONTEXT_FINGERPRINT" \
+      --protocol-era modern \
+      --output snapshots/release-1.0.0.json
+
+The importer records hashes of both source files, server-declared capabilities, and capture metadata. It refuses to store URL credentials or query strings, and marks a catalog incomplete when the Inspector output contains nextCursor. It does not execute Inspector, start a server, or perform network requests. See [the full capture guide](docs/inspector-import.md).
+
+The comparison engine analyzes tool catalogs. If server capabilities change outside the tool surface (for example resources or prompts) it reports an indeterminate scope finding instead of silently ignoring those surfaces. Read the [benchmark protocol](docs/benchmark-protocol.md) and [competitive landscape](docs/competitive-landscape.md) before making comparative product claims.

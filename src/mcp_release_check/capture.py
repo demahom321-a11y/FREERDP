@@ -106,6 +106,11 @@ def build_inspector_snapshot(
         )
 
     warnings: list[str] = []
+    if not isinstance(info_result.get("capabilities"), dict):
+        warnings.append(
+            "Server capabilities were absent from the Inspector initialize output; "
+            "non-tool capability changes cannot be assessed."
+        )
     if server_version == "unknown":
         warnings.append(
             "Server version was not present in the Inspector initialize output; "
@@ -137,6 +142,7 @@ def build_inspector_snapshot(
         "context": {
             "server_identity": _safe_identity(server_identity),
             "server_name": server_name,
+            "server_capabilities": capabilities,
             "server_version": _require_text(str(server_version), "server_version"),
             "protocol_version": _require_text(str(protocol_version), "protocol_version"),
             "client": {

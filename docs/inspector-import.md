@@ -31,7 +31,7 @@ Do not put access tokens in command-line arguments, saved JSON files, or this re
       --output snapshots/release-1.0.0.json
 
 The importer records:
-- the server name/version and negotiated protocol revision reported by Inspector;
+- the server name/version, server-declared capabilities, and negotiated protocol revision reported by Inspector;
 - the server identity and transport supplied by the operator;
 - the Inspector client version and declared capabilities supplied to the importer;
 - the authorization profile label and optional non-secret fingerprint;
@@ -39,7 +39,7 @@ The importer records:
 
 The importer does not store raw headers, OAuth tokens, cookies, or source JSON envelopes. Do not put secret material into the server identity, profile label, or fingerprint.
 
-The client capability object defaults to empty and emits a warning. Supply a JSON object explicitly when the Inspector run advertised additional capabilities:
+The client capability object defaults to empty and emits a warning. Server capabilities from initialize are retained separately in the snapshot; changes outside the tools surface are reported as an indeterminate analysis scope. Supply a JSON object explicitly when the Inspector run advertised additional capabilities:
 
     --client-capabilities-json '{"experimental": {"someCapability": true}}'
 

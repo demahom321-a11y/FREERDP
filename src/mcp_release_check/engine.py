@@ -132,6 +132,19 @@ def compare_snapshots(
 
     left_context = baseline["context"]
     right_context = candidate["context"]
+    old_server_capabilities = left_context.get("server_capabilities", {})
+    new_server_capabilities = right_context.get("server_capabilities", {})
+    if not _same_json(old_server_capabilities, new_server_capabilities):
+        uncertainty.append("server_capabilities_changed_beyond_tool_catalog_scope")
+        _make_finding(
+            findings,
+            "MRC-CHANGE-003",
+            "warning",
+            "Server-declared capabilities changed. This release check analyzes tool catalogs "
+            "only, so resource, prompt, or other capability impact is not established.",
+            baseline_capabilities=old_server_capabilities,
+            candidate_capabilities=new_server_capabilities,
+        )
     if left_context["protocol_version"] != right_context["protocol_version"]:
         _make_finding(
             findings,

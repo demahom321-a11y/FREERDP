@@ -63,7 +63,6 @@ def _parser() -> argparse.ArgumentParser:
     )
     importer.add_argument(
         "--client-capabilities-json",
-        default="{}",
         help="JSON object describing the client capabilities used for capture",
     )
     importer.add_argument(
@@ -102,9 +101,11 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _import_inspector(args: argparse.Namespace) -> int:
-    capabilities = json.loads(args.client_capabilities_json)
-    if not isinstance(capabilities, dict):
-        raise ValueError("--client-capabilities-json must decode to a JSON object")
+    capabilities = None
+    if args.client_capabilities_json is not None:
+        capabilities = json.loads(args.client_capabilities_json)
+        if not isinstance(capabilities, dict):
+            raise ValueError("--client-capabilities-json must decode to a JSON object")
 
     document, warnings = build_inspector_snapshot(
         tools_path=args.tools_list,
@@ -148,7 +149,7 @@ def main(argv: list[str] | None = None) -> int:
     output = renderers[args.format](report)
     if args.output:
         try:
-            args.output.write_text(output + "\\n", encoding="utf-8")
+            args.output.write_text(output + "\n", encoding="utf-8")
         except OSError as exc:
             print(f"mcp-release-check: cannot write report: {exc}", file=sys.stderr)
             return 2

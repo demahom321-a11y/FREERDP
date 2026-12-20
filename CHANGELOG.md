@@ -13,6 +13,7 @@ Initial public prototype of MCP Release Check.
 - Added a reusable composite GitHub Action and a smoke workflow.
 - Added bounded offline parsing, duplicate-key rejection, and external schema-reference rejection.
 - Added safe import of saved MCP Inspector CLI initialize/tools-list captures, provenance hashes, and pagination completeness handling.
+- Added source-level server capability delta reporting and consumer/context regression cases.
 - Added a source-level competitive landscape and explicit product-boundary decision.
 
 This is an experimental alpha. Snapshot format and finding semantics may change before 1.0. The release has not been published to PyPI and no Git tag has been created.

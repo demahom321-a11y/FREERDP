@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from mcp_release_check.capture import build_inspector_snapshot, write_snapshot
+from mcp_release_check.cli import main
 from mcp_release_check.loader import load_snapshot
 
 
@@ -34,6 +35,7 @@ def test_importer_converts_inspector_envelopes_to_valid_snapshot():
     assert warnings == []
     assert document["context"]["server_identity"] == "fixture://search-server"
     assert document["context"]["server_version"] == "1.2.3"
+    assert document["context"]["server_capabilities"] == {"tools": {}}
     assert document["context"]["protocol_version"] == "2026-07-28"
     assert document["context"]["client"]["name"] == "MCP Inspector CLI"
     assert document["context"]["capture"]["layer"] == "sdk"
@@ -101,3 +103,34 @@ def test_write_snapshot_creates_missing_parent_directories(tmp_path):
 
     assert output.exists()
     assert load_snapshot(output)["tools"]["search"]["name"] == "search"
+
+
+def test_import_inspector_cli_command_writes_a_snapshot(tmp_path, capsys):
+    output = tmp_path / "captures" / "baseline.json"
+    code = main(
+        [
+            "import-inspector",
+            str(FIXTURES / "tools-list.json"),
+            str(FIXTURES / "initialize.json"),
+            "--server-identity",
+            "fixture://search-server",
+            "--transport",
+            "stdio",
+            "--client-version",
+            "0.20.0",
+            "--authorization-profile",
+            "fixture-public",
+            "--authorization-fingerprint",
+            "sha256:fixture-profile",
+            "--protocol-era",
+            "modern",
+            "--output",
+            str(output),
+        ]
+    )
+    captured = capsys.readouterr()
+    assert code == 0
+    assert "Imported 1 tool(s)" in captured.out
+    assert "Client capabilities defaulted to an empty object" in captured.err
+    assert output.exists()
+    assert load_snapshot(output)["context"]["protocol_version"] == "2026-07-28"
