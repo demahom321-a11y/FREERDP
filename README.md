@@ -68,6 +68,7 @@ Import the saved files locally:
       --server-identity "https://example.test/mcp" \
       --transport http \
       --client-version "YOUR_INSPECTOR_VERSION" \
+      --client-name "inspector-cli" \
       --authorization-profile "production-read-only" \
       --authorization-fingerprint "sha256:NON_SECRET_CONTEXT_FINGERPRINT" \
       --protocol-era modern \

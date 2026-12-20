@@ -40,7 +40,7 @@ def test_importer_converts_inspector_envelopes_to_valid_snapshot():
     assert document["context"]["capture"]["imported_at"].endswith("Z")
     assert document["context"]["capture"]["provenance"]["collector_version"] == "0.20.0"
     assert document["context"]["protocol_version"] == "2026-07-28"
-    assert document["context"]["client"]["name"] == "MCP Inspector CLI"
+    assert document["context"]["client"]["name"] == "inspector-cli"
     assert document["context"]["capture"]["layer"] == "sdk"
     assert document["context"]["capture"]["catalog_complete"] is True
     assert document["context"]["capture"]["provenance"]["source"] == "mcp-inspector-cli"
@@ -154,3 +154,9 @@ def test_capture_time_requires_timezone():
 def test_capture_time_rejects_malformed_iso_timestamp():
     with pytest.raises(ValueError, match="ISO 8601"):
         build_snapshot(captured_at="yesterday")
+
+
+def test_importer_preserves_explicit_client_identity_name():
+    document, _ = build_snapshot(client_name="custom-inspector-client")
+
+    assert document["context"]["client"]["name"] == "custom-inspector-client"

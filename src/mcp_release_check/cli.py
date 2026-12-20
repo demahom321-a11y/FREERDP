@@ -59,7 +59,12 @@ def _parser() -> argparse.ArgumentParser:
     importer.add_argument(
         "--client-version",
         required=True,
-        help="exact MCP Inspector CLI version used for capture",
+        help="exact MCP client version used for capture",
+    )
+    importer.add_argument(
+        "--client-name",
+        default="inspector-cli",
+        help="client identity name advertised during protocol discovery",
     )
     importer.add_argument(
         "--client-capabilities-json",
@@ -116,6 +121,7 @@ def _import_inspector(args: argparse.Namespace) -> int:
         server_identity=args.server_identity,
         transport=args.transport,
         client_version=args.client_version,
+        client_name=args.client_name,
         authorization_profile=args.authorization_profile,
         client_capabilities=capabilities,
         authorization_fingerprint=args.authorization_fingerprint,

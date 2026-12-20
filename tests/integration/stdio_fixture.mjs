@@ -1,4 +1,5 @@
 import { createInterface } from "node:readline";
+import { writeFileSync } from "node:fs";
 
 const serverVersion = process.env.MCP_FIXTURE_VERSION ?? "1.0.0";
 const breaking = process.env.MCP_FIXTURE_BREAKING === "1";
@@ -41,7 +42,39 @@ function handleMessage(line) {
     return;
   }
 
+  const metadata = request.params?._meta ?? {};
+  const requestVersion = metadata["io.modelcontextprotocol/protocolVersion"];
+  if (
+    request.method !== "initialize" &&
+    requestVersion !== "2026-07-28"
+  ) {
+    send({
+      jsonrpc: "2.0",
+      id: request.id,
+      error: {
+        code: -32022,
+        message: "Unsupported protocol version",
+        data: {
+          supported: ["2026-07-28"],
+          requested: requestVersion ?? null,
+        },
+      },
+    });
+    return;
+  }
+
   if (request.method === "server/discover") {
+    const discoveryContext = {
+      clientInfo: metadata["io.modelcontextprotocol/clientInfo"] ?? null,
+      clientCapabilities: metadata["io.modelcontextprotocol/clientCapabilities"] ?? {},
+    };
+    if (process.env.MCP_FIXTURE_DISCOVERY_OUT) {
+      writeFileSync(
+        process.env.MCP_FIXTURE_DISCOVERY_OUT,
+        JSON.stringify(discoveryContext),
+        "utf8",
+      );
+    }
     send({
       jsonrpc: "2.0",
       id: request.id,
@@ -87,12 +120,7 @@ function handleMessage(line) {
     send({
       jsonrpc: "2.0",
       id: request.id,
-      result: {
-        resultType: "complete",
-        tools: [searchTool],
-        ttlMs: 0,
-        cacheScope: "public",
-      },
+      result: { tools: [searchTool] },
     });
     return;
   }

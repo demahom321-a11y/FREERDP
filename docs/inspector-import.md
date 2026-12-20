@@ -32,6 +32,7 @@ Do not put access tokens in command-line arguments, saved JSON files, or this re
       --server-identity "https://example.test/mcp" \
       --transport http \
       --client-version "YOUR_INSPECTOR_VERSION" \
+      --client-name "inspector-cli" \
       --captured-at "2026-12-20T13:00:00Z" \
       --authorization-profile "production-read-only" \
       --authorization-fingerprint "sha256:YOUR_NON_SECRET_CONTEXT_FINGERPRINT" \
@@ -41,13 +42,13 @@ Do not put access tokens in command-line arguments, saved JSON files, or this re
 The importer records:
 - the server name/version, server-declared capabilities, and negotiated protocol revision reported by Inspector;
 - the server identity and transport supplied by the operator;
-- the Inspector client version and declared capabilities supplied to the importer;
+- the Inspector client identity name/version and declared capabilities supplied to the importer;
 - the authorization profile label and optional non-secret fingerprint;
 - hashes of both source capture files, the source capture time when supplied, the separate import time, and the Inspector collector version (defaults to --client-version).
 
 The importer does not store raw headers, OAuth tokens, cookies, or source JSON envelopes. Do not put secret material into the server identity, profile label, or fingerprint.
 
-The client capability object defaults to empty and emits a warning. The captured_at value is null unless the operator supplies --captured-at; imported_at is generated when the local import takes place and must not be mistaken for the original capture time. Server capabilities from initialize are retained separately in the snapshot; changes outside the tools surface are reported as an indeterminate analysis scope. Supply a JSON object explicitly when the Inspector run advertised additional capabilities:
+The client capability object defaults to empty and emits a warning. The client identity name defaults to inspector-cli; set --client-name to match the client identity advertised in discovery metadata. For modern protocol captures, obtain the actual clientCapabilities object from the discovery request or a trusted server-side capture rather than guessing it. The captured_at value is null unless the operator supplies --captured-at; imported_at is generated when the local import takes place and must not be mistaken for the original capture time. Server capabilities from initialize are retained separately in the snapshot; changes outside the tools surface are reported as an indeterminate analysis scope. Supply a JSON object explicitly when the Inspector run advertised additional capabilities:
 
     --client-capabilities-json '{"experimental": {"someCapability": true}}'
 

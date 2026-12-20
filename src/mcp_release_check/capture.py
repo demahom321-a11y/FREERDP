@@ -54,6 +54,7 @@ def build_inspector_snapshot(
     transport: str,
     client_version: str,
     authorization_profile: str,
+    client_name: str = "inspector-cli",
     client_capabilities: dict[str, Any] | None = None,
     authorization_fingerprint: str | None = None,
     server_version_override: str | None = None,
@@ -109,6 +110,7 @@ def build_inspector_snapshot(
 
     auth_profile = _require_text(authorization_profile, "authorization_profile")
     client_version = _require_text(client_version, "client_version")
+    client_name = _require_text(client_name, "client_name")
     collector_version = _require_text(inspector_version or client_version, "inspector_version")
     if authorization_fingerprint is not None:
         authorization_fingerprint = _require_text(
@@ -182,7 +184,7 @@ def build_inspector_snapshot(
             "server_version": _require_text(str(server_version), "server_version"),
             "protocol_version": _require_text(str(protocol_version), "protocol_version"),
             "client": {
-                "name": "MCP Inspector CLI",
+                "name": client_name,
                 "version": client_version,
                 "capabilities": client_capabilities,
             },

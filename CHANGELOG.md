@@ -21,3 +21,5 @@ Initial public prototype of MCP Release Check.
 - Expanded the CI matrix to Python 3.14 and 3.15, pinned GitHub Actions to immutable commit SHAs, added sdist/wheel and Twine checks, and made INDETERMINATE the default release-gate policy.
 
 This is an experimental alpha. Snapshot format and finding semantics may change before 1.0. The release has not been published to PyPI and no Git tag has been created.
+
+- The Inspector integration fixture now exercises modern server/discover negotiation and records the actual client identity/capabilities advertised by the Inspector CLI.
