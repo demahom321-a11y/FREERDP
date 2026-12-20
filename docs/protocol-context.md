@@ -14,7 +14,7 @@ Official references:
 
 ## How the analyzer treats revisions
 
-The implementation recognizes the protocol revisions listed in its versioned registry. A mismatch between two recognized revisions is a comparability blocker. An unrecognized but date-shaped revision is preserved in the snapshot but is not assumed to be compatible.
+The implementation recognizes the protocol revisions listed in its versioned registry. A mismatch between two recognized revisions is a comparability blocker. An unrecognized revision or malformed non-empty revision is preserved as context evidence and is not assumed to be compatible. A missing or malformed server build label is also retained so the report can explain why release attribution is unavailable.
 
 This is intentionally conservative. The analyzer does not infer that a missing outputSchema or structuredContent field was removed by a server release when the protocol or client context differs.
 
