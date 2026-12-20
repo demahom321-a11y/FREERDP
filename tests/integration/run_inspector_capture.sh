@@ -239,3 +239,89 @@ assert auth["status"] == "warn", auth
 assert schema["status"] == "fail", schema
 print("mcpward 1.3.0 warned on auth-context mismatch and continued the contract diff.")
 PY
+
+# Preserve the reproducible evidence bundle outside the temporary workspace.
+# The selected files contain only synthetic fixture data and redacted reports;
+# server configuration files containing dummy TOKEN values are intentionally omitted.
+if [[ -n "${MCPRC_ARTIFACT_DIR:-}" ]]; then
+  mkdir -p "$MCPRC_ARTIFACT_DIR"
+  evidence_files=(
+    baseline-initialize.json
+    baseline-tools.json
+    baseline-tools-metadata.json
+    baseline-client-context.json
+    baseline.snapshot.json
+    candidate-initialize.json
+    candidate-tools.json
+    candidate-tools-metadata.json
+    candidate-client-context.json
+    candidate.snapshot.json
+    report.json
+    context-baseline-initialize.json
+    context-baseline-tools.json
+    context-baseline-tools-metadata.json
+    context-baseline-client-context.json
+    context-baseline.snapshot.json
+    context-candidate-initialize.json
+    context-candidate-tools.json
+    context-candidate-tools-metadata.json
+    context-candidate-client-context.json
+    context-candidate.snapshot.json
+    context-report.json
+    mcpward.lock.json
+    mcpward-report.json
+  )
+
+  for file in "${evidence_files[@]}"; do
+    test -s "$tmp_dir/$file"
+    cp "$tmp_dir/$file" "$MCPRC_ARTIFACT_DIR/$file"
+  done
+
+  if grep -Fq "fixture-token-" \
+    "$MCPRC_ARTIFACT_DIR/mcpward.lock.json" \
+    "$MCPRC_ARTIFACT_DIR/mcpward-report.json"; then
+    echo "A fixture credential value appeared in a report artifact; refusing to publish it." >&2
+    exit 1
+  fi
+
+  python - "$MCPRC_ARTIFACT_DIR" <<'PY'
+import hashlib
+import json
+import pathlib
+import sys
+
+directory = pathlib.Path(sys.argv[1])
+files = sorted(path for path in directory.iterdir() if path.is_file())
+baseline = json.loads((directory / "report.json").read_text(encoding="utf-8"))
+context = json.loads((directory / "context-report.json").read_text(encoding="utf-8"))
+mcpward = json.loads((directory / "mcpward-report.json").read_text(encoding="utf-8"))
+
+manifest = {
+    "evidence_bundle_version": 1,
+    "inspector_version": "2.20.0",
+    "mcpward_version": "1.3.0",
+    "node_version": "24.22.1",
+    "mcp_release_check_version": "0.1.0",
+    "matched_context_verdict": baseline["status"],
+    "mismatched_authorization_verdict": context["status"],
+    "mcpward_result_statuses": {
+        item["id"]: item["status"] for item in mcpward["results"]
+        if item["id"] in {
+            "drift/auth-context-mismatch",
+            "drift/breaking_schema_change",
+        }
+    },
+    "artifacts": {
+        path.name: {
+            "size": path.stat().st_size,
+            "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        }
+        for path in files
+    },
+}
+(directory / "manifest.json").write_text(
+    json.dumps(manifest, indent=2, sort_keys=True) + "\\n",
+    encoding="utf-8",
+)
+PY
+fi
