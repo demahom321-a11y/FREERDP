@@ -17,11 +17,11 @@ from urllib.parse import urlsplit
 
 from mcp_release_check.loader import (
     KNOWN_PROTOCOL_VERSIONS,
+    MAX_TOOLS,
     _read_json,
     _require_mapping,
     _require_text,
     parse_snapshot,
-    MAX_TOOLS,
 )
 
 
@@ -199,7 +199,8 @@ def build_tools_list_pages_snapshot(
         else:
             if "cursor" not in params or request_cursor != previous_next_cursor:
                 raise ValueError(
-                    f"page {index + 1} request cursor does not match the previous response nextCursor"
+                    f"page {index + 1} request cursor does not match "
+                    "the previous response nextCursor"
                 )
             if request_cursor in requested_cursors:
                 raise ValueError("tools/list request cursor cycle detected")
