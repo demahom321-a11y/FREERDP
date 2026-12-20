@@ -1,36 +1,27 @@
-# Rule Catalog
+# Rule catalog
 
-## Status
+This catalog describes the first implemented comparison rules. Rule IDs are stable within the 0.1.x series; changes may occur before 1.0.
 
-No analyzer rules are implemented yet. This document defines the format future rules must follow.
+| Rule ID | Level | Meaning | Limitation |
+|---|---|---|---|
+| MRC-CONTEXT-001 | warning | Protocol revisions differ; do not attribute observed differences to the server release. | Does not establish which side is correct. |
+| MRC-CONTEXT-002 | warning | A comparability dimension differs or is incomplete. | User-supplied context may itself be inaccurate. |
+| MRC-COMPAT-001 | error | A required consumer tool is absent from a complete candidate catalog. | Requires a complete consumer dependency profile. |
+| MRC-COMPAT-003 | error | A consumer input accepted by the baseline is rejected by the candidate. | Proves only the supplied input instance. |
+| MRC-EVIDENCE-001 | warning | A missing tool cannot be confirmed because a catalog is incomplete. | Does not prove the tool still exists. |
+| MRC-EVIDENCE-002 | warning | Consumer dependency information is incomplete for a removed tool. | Requires better consumer evidence. |
+| MRC-EVIDENCE-003 | warning | A declared output schema changed. | Does not prove runtime output changed. |
+| MRC-EVIDENCE-004 | note | A supplied input example was not accepted by the baseline. | It cannot serve as regression evidence. |
+| MRC-EVIDENCE-005 | warning | An input schema changed without consumer examples. | Compatibility remains unknown. |
+| MRC-CHANGE-001 | note | A tool was added. | Additions are not automatically non-breaking for every consumer. |
+| MRC-CHANGE-002 | note | A declared input schema changed. | Raw schema change is not itself proof of a breaking input. |
 
-## Required fields
+## Severity and verdict policy
 
-Every rule must document:
+Findings describe observations. The overall verdict is computed separately:
 
-- **ID:** stable identifier, for example `MTC-SCHEMA-001`.
-- **Title:** short, specific name.
-- **Severity:** `error`, `warning`, or `info`.
-- **Rationale:** why the condition matters.
-- **Detection:** the exact condition that triggers the rule.
-- **Remediation:** practical steps to resolve the finding.
-- **Limitations:** what the rule does not prove.
-- **Tests:** valid and invalid fixtures, including boundary cases.
+- BREAKING requires comparable context and concrete consumer-linked evidence.
+- NO_BREAK_FOUND means no break was found within the supplied scope.
+- INDETERMINATE means the evidence cannot support a reliable conclusion.
 
-## Initial candidate areas
-
-| Area | Candidate checks | Important limitation |
-|---|---|---|
-| Input schema | Missing schema, invalid schema type, malformed properties or required fields | Structural validity does not prove safe execution |
-| Descriptions | Missing or ambiguous parameter descriptions | Language quality checks can be subjective |
-| Annotations | Contradictory or suspicious combinations of declared hints | Hints are not enforcement |
-| Compatibility | Removed tools, renamed parameters, narrowed accepted values | Breaking-change assessment depends on consumer behavior |
-| Change review | Added or changed tool capabilities | Static diff cannot establish runtime impact |
-
-## Severity policy
-
-- **error:** the input is invalid for the documented contract or cannot be analyzed reliably.
-- **warning:** a likely contract-quality or compatibility problem deserves maintainer review.
-- **info:** useful context that is not itself a defect.
-
-Security-sensitive wording must not inflate severity without evidence. Rules should explain uncertainty and avoid declaring an exploitable vulnerability from metadata alone.
+A warning must never be silently promoted to a proven runtime failure.

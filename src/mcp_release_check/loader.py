@@ -1,0 +1,236 @@
+"""Strict, bounded, offline loaders for snapshots and consumer profiles."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+from jsonschema import Draft202012Validator
+from jsonschema.exceptions import SchemaError
+
+MAX_DOCUMENT_BYTES = 2 * 1024 * 1024
+MAX_NESTING_DEPTH = 64
+KNOWN_PROTOCOL_VERSIONS = {
+    "2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25", "2026-07-28"
+}
+
+
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON object key: {key!r}")
+        result[key] = value
+    return result
+
+
+def _check_depth(value: Any) -> None:
+    stack: list[tuple[Any, int]] = [(value, 1)]
+    while stack:
+        current, depth = stack.pop()
+        if depth > MAX_NESTING_DEPTH:
+            raise ValueError(f"JSON nesting exceeds the limit of {MAX_NESTING_DEPTH}")
+        if isinstance(current, dict):
+            stack.extend((item, depth + 1) for item in current.values())
+        elif isinstance(current, list):
+            stack.extend((item, depth + 1) for item in current)
+
+
+def _read_json(path: Path) -> tuple[Any, bytes]:
+    raw = path.read_bytes()
+    if len(raw) > MAX_DOCUMENT_BYTES:
+        raise ValueError(f"{path}: document exceeds {MAX_DOCUMENT_BYTES} bytes")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ValueError(f"{path}: input must be UTF-8") from exc
+    try:
+        value = json.loads(text, object_pairs_hook=_unique_object)
+    except (json.JSONDecodeError, ValueError) as exc:
+        raise ValueError(f"{path}: invalid JSON: {exc}") from exc
+    _check_depth(value)
+    return value, raw
+
+
+def _require_mapping(value: Any, label: str) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise ValueError(f"{label} must be a JSON object")
+    return value
+
+
+def _require_text(value: Any, label: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{label} must be a non-empty string")
+    return value
+
+
+def _check_local_references(schema: Any, label: str) -> None:
+    stack = [schema]
+    while stack:
+        current = stack.pop()
+        if isinstance(current, dict):
+            for keyword in ("$ref", "$dynamicRef"):
+                reference = current.get(keyword)
+                if reference is not None and (
+                    not isinstance(reference, str) or not reference.startswith("#")
+                ):
+                    raise ValueError(
+                        f"{label}: external {keyword} values are disabled; "
+                        "use a self-contained schema with local references"
+                    )
+            stack.extend(current.values())
+        elif isinstance(current, list):
+            stack.extend(current)
+
+
+def _validate_schema(schema: Any, label: str) -> None:
+    if not isinstance(schema, dict):
+        raise ValueError(f"{label} must be a JSON Schema object")
+    _check_local_references(schema, label)
+    try:
+        Draft202012Validator.check_schema(schema)
+    except SchemaError as exc:
+        location = "/".join(str(part) for part in exc.absolute_path)
+        suffix = f" at {location}" if location else ""
+        raise ValueError(
+            f"{label} is not valid JSON Schema 2020-12{suffix}: {exc.message}"
+        ) from exc
+
+
+def parse_snapshot(value: Any, raw: bytes | None = None, source: str = "snapshot") -> dict[str, Any]:
+    document = _require_mapping(value, source)
+    if document.get("schema_version") != 1:
+        raise ValueError(f"{source}: schema_version must be 1")
+
+    context = _require_mapping(document.get("context"), f"{source}.context")
+    _require_text(context.get("server_identity"), f"{source}.context.server_identity")
+    server_version = _require_text(context.get("server_version"), f"{source}.context.server_version")
+    if server_version.lower() in {"unknown", "unspecified"}:
+        raise ValueError(f"{source}.context.server_version must identify a known build")
+
+    protocol_version = _require_text(
+        context.get("protocol_version"), f"{source}.context.protocol_version"
+    )
+    try:
+        parsed_date = date.fromisoformat(protocol_version)
+    except ValueError as exc:
+        raise ValueError(
+            f"{source}.context.protocol_version must use YYYY-MM-DD format"
+        ) from exc
+    if parsed_date.isoformat() != protocol_version:
+        raise ValueError(
+            f"{source}.context.protocol_version must use canonical YYYY-MM-DD format"
+        )
+
+    client = _require_mapping(context.get("client"), f"{source}.context.client")
+    _require_text(client.get("name"), f"{source}.context.client.name")
+    _require_text(client.get("version"), f"{source}.context.client.version")
+    _require_mapping(client.get("capabilities"), f"{source}.context.client.capabilities")
+    _require_text(context.get("transport"), f"{source}.context.transport")
+
+    authorization = _require_mapping(
+        context.get("authorization"), f"{source}.context.authorization"
+    )
+    _require_text(
+        authorization.get("profile_id"), f"{source}.context.authorization.profile_id"
+    )
+    fingerprint = authorization.get("fingerprint")
+    if fingerprint is not None and (
+        not isinstance(fingerprint, str) or not fingerprint.strip()
+    ):
+        raise ValueError(
+            f"{source}.context.authorization.fingerprint must be a non-empty string or null"
+        )
+
+    capture = _require_mapping(context.get("capture"), f"{source}.context.capture")
+    if capture.get("layer") not in {"wire", "sdk", "manual"}:
+        raise ValueError(f"{source}.context.capture.layer must be wire, sdk, or manual")
+    if not isinstance(capture.get("catalog_complete"), bool):
+        raise ValueError(f"{source}.context.capture.catalog_complete must be a boolean")
+
+    tools_value = document.get("tools")
+    if not isinstance(tools_value, list):
+        raise ValueError(f"{source}.tools must be an array")
+
+    tools: dict[str, dict[str, Any]] = {}
+    for index, tool_value in enumerate(tools_value):
+        tool = _require_mapping(tool_value, f"{source}.tools[{index}]")
+        name = _require_text(tool.get("name"), f"{source}.tools[{index}].name")
+        if name in tools:
+            raise ValueError(f"{source}: duplicate tool name {name!r}")
+        _validate_schema(tool.get("inputSchema"), f"{source}.tools[{index}].inputSchema")
+        if "outputSchema" in tool and tool["outputSchema"] is not None:
+            _validate_schema(tool["outputSchema"], f"{source}.tools[{index}].outputSchema")
+        tools[name] = tool
+
+    canonical = json.dumps(
+        document, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
+    digest = hashlib.sha256(raw if raw is not None else canonical).hexdigest()
+    return {
+        "schema_version": 1,
+        "context": context,
+        "tools": tools,
+        "digest": digest,
+        "source": source,
+        "protocol_known": protocol_version in KNOWN_PROTOCOL_VERSIONS,
+    }
+
+
+def load_snapshot(path: str | Path) -> dict[str, Any]:
+    source = Path(path)
+    value, raw = _read_json(source)
+    return parse_snapshot(value, raw=raw, source=str(source))
+
+
+def load_consumer_profile(path: str | Path | None) -> dict[str, Any]:
+    if path is None:
+        return {
+            "consumer": "unspecified",
+            "required_tools": [],
+            "required_tools_complete": False,
+            "input_examples": [],
+            "input_examples_complete": False,
+        }
+
+    source = Path(path)
+    value, _ = _read_json(source)
+    profile = _require_mapping(value, str(source))
+    consumer = _require_text(profile.get("consumer", "unnamed-consumer"), "consumer")
+    required_tools = profile.get("required_tools", [])
+    examples = profile.get("input_examples", [])
+    if not isinstance(required_tools, list) or not all(
+        isinstance(item, str) and item.strip() for item in required_tools
+    ):
+        raise ValueError(f"{source}.required_tools must be an array of non-empty strings")
+    if len(set(required_tools)) != len(required_tools):
+        raise ValueError(f"{source}.required_tools must not contain duplicates")
+    if not isinstance(examples, list):
+        raise ValueError(f"{source}.input_examples must be an array")
+
+    normalized_examples: list[dict[str, Any]] = []
+    for index, example_value in enumerate(examples):
+        example = _require_mapping(example_value, f"{source}.input_examples[{index}]")
+        tool = _require_text(example.get("tool"), f"{source}.input_examples[{index}].tool")
+        if "input" not in example:
+            raise ValueError(f"{source}.input_examples[{index}].input is required")
+        normalized_examples.append({
+            "id": str(example.get("id", index + 1)),
+            "tool": tool,
+            "input": example["input"],
+        })
+
+    for field in ("required_tools_complete", "input_examples_complete"):
+        if field in profile and not isinstance(profile[field], bool):
+            raise ValueError(f"{source}.{field} must be a boolean")
+
+    return {
+        "consumer": consumer,
+        "required_tools": required_tools,
+        "required_tools_complete": profile.get("required_tools_complete", False),
+        "input_examples": normalized_examples,
+        "input_examples_complete": profile.get("input_examples_complete", False),
+    }

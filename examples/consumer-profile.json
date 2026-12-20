@@ -1,0 +1,16 @@
+{
+  "consumer": "sample-invoice-agent",
+  "required_tools": ["create_invoice"],
+  "required_tools_complete": true,
+  "input_examples": [
+    {
+      "id": "existing-invoice-flow",
+      "tool": "create_invoice",
+      "input": {
+        "amount": 75.0,
+        "currency": "EUR"
+      }
+    }
+  ],
+  "input_examples_complete": true
+}

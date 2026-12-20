@@ -1,67 +1,81 @@
 # Architecture
 
-## Status
+## Product boundary
 
-This document describes the intended architecture. The components below are planned and are not implemented in the initial scaffold.
+MCP Release Check is a local, offline, evidence-aware comparator for saved MCP tool-catalog snapshots. It does not connect to a server, execute a tool, or claim runtime compatibility from declarations alone.
 
-## Processing model
+## Data flow
 
-```text
-Input manifest / tool definition
-              |
-              v
-       Safe file loader
-              |
-              v
-     Normalized tool model
-              |
-      +-------+--------+
-      |                |
-      v                v
-Schema rules      Metadata rules
-      |                |
-      +-------+--------+
-              |
-              v
-       Finding aggregator
-              |
-      +-------+--------+
-      |                |
-      v                v
-  JSON report       SARIF report
-```
+    Baseline snapshot          Candidate snapshot
+           |                           |
+           +-------------+-------------+
+                         |
+                 Bounded JSON loader
+                         |
+            Schema and metadata validation
+                         |
+                 Context comparability
+                         |
+           +-------------+--------------+
+           |                            |
+     Catalog differences       Consumer input examples
+           |                            |
+           +-------------+--------------+
+                         |
+                Evidence aggregation
+                         |
+           BREAKING / NO_BREAK_FOUND /
+                 INDETERMINATE
+                         |
+                  JSON / SARIF / text
 
-## Core boundaries
+## Snapshot model
 
-### Input layer
+A snapshot has a versioned local document format. Its context records server identity and build, protocol revision, client identity/version/capabilities, transport, authorization profile, and capture layer/completeness. Its tools array records declared tool contracts.
 
-Accept explicit local files or standard input. Enforce file-size and nesting limits. Reject malformed JSON with a clear location-aware error. Treat all input as untrusted.
+The normalized representation retains the source document digest and tool definitions. Findings identify the relevant tool and evidence fields. The current implementation does not build a persistent graph database.
 
-### Normalized model
+## Comparability gate
 
-Represent tool name, description, input schema, and optional annotations without discarding unknown fields. Preserve source paths so findings can identify their location.
+The current gate requires matching:
 
-### Rule engine
+- server identity;
+- protocol revision, known to this release;
+- client name, version, and declared capabilities;
+- transport;
+- capture layer;
+- authorization profile ID and fingerprint.
 
-Rules should be pure functions over normalized input. Each rule has a stable identifier, severity, rationale, and remediation. A rule must not perform network access, execute a tool, or mutate the input.
+The server build is expected to change between baseline and candidate. An unknown build or unknown protocol revision prevents a release-level attribution. A catalog marked incomplete prevents conclusions about missing tools.
 
-### Reporting
+A matching authorization fingerprint is still only supplied evidence. It does not prove that the server granted identical effective permissions.
 
-Findings should be deterministic and machine-readable. Planned formats are JSON and SARIF, with a concise terminal summary.
+## Compatibility evidence
 
-## Non-goals
+### Required tool removal
 
-- Connecting to live MCP servers.
-- Calling tools or prompts.
-- Inferring actual runtime behavior from descriptions or annotations.
-- Replacing the official MCP protocol conformance suite.
-- Acting as a general-purpose MCP server vulnerability scanner.
+A removed tool is classified as breaking only when both catalogs are complete, the contexts are comparable, and the consumer profile declares that tool as a dependency.
 
-## Planned milestones
+### Input-schema regression
 
-1. Define the accepted manifest input format.
-2. Implement bounded local parsing and JSON Schema validation.
-3. Add annotation consistency checks with explicit caveats.
-4. Add deterministic manifest comparison.
-5. Add CLI and JSON/SARIF reporting.
-6. Add a GitHub Action after the CLI contract stabilizes.
+The engine validates each supplied consumer input against both the baseline and candidate input schemas. An input accepted by the baseline and rejected by the candidate is concrete, reproducible evidence for that input.
+
+This is example-based analysis, not a proof that every possible input remains valid. If an input schema changes but no sufficiently declared consumer example corpus exists, the verdict remains indeterminate.
+
+### Output-schema changes
+
+A changed or removed outputSchema is reported as a declaration change. It is not treated as proof that runtime outputs changed or that a consuming client broke. Runtime output evidence is outside the first MVP.
+
+## Three-valued decision
+
+The result is BREAKING only when context is comparable and concrete breaking evidence exists. If capture contexts differ, evidence is incomplete, or a material change is not covered by consumer evidence, the result is INDETERMINATE. NO_BREAK_FOUND is limited to the analyzed scope.
+
+## Resource and trust boundaries
+
+- Maximum document size: 2 MiB.
+- Maximum JSON nesting depth: 64.
+- Duplicate JSON keys are rejected.
+- JSON Schema Draft 2020-12 is validated with jsonschema.
+- External schema references are rejected; analysis never retrieves remote references.
+- Inputs are treated as untrusted data.
+- No subprocesses, tool execution, sockets, or automatic network lookups are part of the analyzer.

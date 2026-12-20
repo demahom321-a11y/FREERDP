@@ -3,16 +3,14 @@ requires = ["hatchling>=1.26"]
 build-backend = "hatchling.build"
 
 [project]
-name = "mcp-tool-contract"
+name = "mcp-release-check"
 version = "0.1.0"
-description = "Local-first quality and change analysis for MCP tool definitions."
+description = "Evidence-aware compatibility checks for MCP server releases."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { file = "LICENSE" }
-authors = [
-  { name = "MCP Tool Contract maintainers" },
-]
-keywords = ["mcp", "model-context-protocol", "json-schema", "static-analysis", "developer-tools"]
+authors = [{ name = "MCP Release Check maintainers" }]
+keywords = ["mcp", "model-context-protocol", "compatibility", "json-schema", "release-engineering"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Environment :: Console",
@@ -26,14 +24,16 @@ classifiers = [
   "Topic :: Software Development :: Quality Assurance",
 ]
 
+dependencies = ["jsonschema>=4.23,<5"]
+
 [project.optional-dependencies]
-dev = [
-  "pytest>=8.3",
-  "ruff>=0.9",
-]
+dev = ["pytest>=8.3", "ruff>=0.9"]
+
+[project.scripts]
+mcp-release-check = "mcp_release_check.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/mcp_tool_contract"]
+packages = ["src/mcp_release_check"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

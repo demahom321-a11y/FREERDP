@@ -1,10 +1,6 @@
 # Contributing
 
-Thank you for considering a contribution to MCP Tool Contract.
-
-## Current status
-
-The repository is at its initial scaffold stage. The first implementation milestone is schema-focused static analysis. Please open an issue before starting a large feature so scope and design can be discussed.
+Thank you for considering a contribution to MCP Release Check.
 
 ## Development setup
 
@@ -12,32 +8,25 @@ The repository is at its initial scaffold stage. The first implementation milest
 - Git
 - A virtual environment
 
-```bash
-python -m venv .venv
-python -m pip install -e ".[dev]"
-pytest
-ruff check .
-ruff format --check .
-```
+    python -m venv .venv
+    python -m pip install -e ".[dev]"
+    ruff check .
+    ruff format --check .
+    pytest
 
-## Contribution expectations
+## Project principles
 
-- Keep analysis local and read-only. Do not execute tools described by an input manifest.
-- Add tests for every new rule, including valid and invalid examples.
-- Prefer deterministic rules over heuristic judgments.
-- Document rule IDs, severity, rationale, false-positive risks, and remediation.
-- Do not add network calls, telemetry, credential collection, or automatic data uploads.
-- Avoid claiming that metadata proves runtime safety.
-- Keep changes focused and explain compatibility impact.
+- Keep the ordinary analysis path local and read-only.
+- Never execute tools described by a snapshot.
+- Never fetch remote JSON Schema references.
+- Add tests for every verdict-changing behavior.
+- Keep observations separate from conclusions.
+- Document evidence limits and false-positive risks.
+- Do not claim runtime behavior from declarations alone.
+- Do not add telemetry, credential collection, or automatic uploads.
 
 ## Pull requests
 
-A pull request should include:
-
-1. The problem being solved and its impact.
-2. Tests that cover expected behavior and edge cases.
-3. Documentation for user-visible changes.
-4. Any new or changed rule identifiers and severities.
-5. A note about compatibility or migration implications.
+A pull request should describe the problem, the evidence model affected, tests, documentation changes, and any change to the result semantics. Changes to verdict logic require regression tests for all three verdicts.
 
 By contributing, you agree that your contributions are provided under the repository's MIT license.

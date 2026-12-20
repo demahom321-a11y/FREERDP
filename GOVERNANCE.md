@@ -2,22 +2,14 @@
 
 ## Current project stage
 
-MCP Tool Contract is an early-stage, single-maintainer project. The repository was repurposed on 2026-12-20 from an unrelated minimal RDP workflow repository. The prior history is preserved for provenance; it does not represent earlier MCP Tool Contract development.
+MCP Release Check is an early-stage, single-maintainer open-source project. The repository was repurposed on 2026-12-20 from an unrelated minimal RDP workflow repository. The prior Git history is retained for provenance and does not represent earlier MCP Release Check development or adoption.
 
-## Maintainers
+## Maintainer
 
-The repository owner, [@demahom321-a11y](https://github.com/demahom321-a11y), currently acts as the initial maintainer.
+The repository owner, [@demahom321-a11y](https://github.com/demahom321-a11y), is the initial maintainer.
 
-## Decision-making
+## Decisions
 
-At this stage, the maintainer is responsible for:
-- Project scope and roadmap.
-- Reviewing and merging contributions.
-- Versioning and releases.
-- Security response and compatibility policy.
+The maintainer is currently responsible for scope, review, releases, compatibility policy, and security response. Significant design decisions should be recorded in issues or pull requests.
 
-Significant design decisions should be documented in issues or pull requests so future contributors can understand the rationale.
-
-## Future governance
-
-As the project gains independent contributors and users, governance may evolve to include additional maintainers and a documented review process. No additional maintainers or community adoption are claimed at this stage.
+No external maintainers, users, or adoption are claimed at this stage. Governance may evolve as independent contributors become active.

@@ -1,0 +1,138 @@
+from copy import deepcopy
+
+from mcp_release_check.engine import compare_snapshots
+from mcp_release_check.loader import parse_snapshot
+
+
+def snapshot(
+    *,
+    protocol="2026-07-28",
+    schema=None,
+    output_schema=None,
+    complete=True,
+    server_version="1.0.0",
+):
+    input_schema = schema or {
+        "type": "object",
+        "properties": {"query": {"type": "string"}},
+        "required": ["query"],
+        "additionalProperties": False,
+    }
+    tool = {"name": "search", "inputSchema": input_schema}
+    if output_schema is not None:
+        tool["outputSchema"] = output_schema
+    document = {
+        "schema_version": 1,
+        "context": {
+            "server_identity": "fixture://search",
+            "server_version": server_version,
+            "protocol_version": protocol,
+            "client": {
+                "name": "fixture-client",
+                "version": "1.0.0",
+                "capabilities": {},
+            },
+            "transport": "stdio",
+            "authorization": {
+                "profile_id": "public-fixture",
+                "fingerprint": "sha256:fixture-profile",
+            },
+            "capture": {"layer": "wire", "catalog_complete": complete},
+        },
+        "tools": [tool],
+    }
+    return parse_snapshot(document)
+
+
+def profile(*, examples=None, required=None, complete=True, examples_complete=True):
+    return {
+        "consumer": "fixture-consumer",
+        "required_tools": required or [],
+        "required_tools_complete": complete,
+        "input_examples": examples or [],
+        "input_examples_complete": examples_complete,
+    }
+
+
+def test_protocol_era_difference_is_indeterminate_not_a_server_break():
+    baseline = snapshot(
+        protocol="2025-11-25",
+        output_schema={"type": "object", "properties": {"result": {"type": "string"}}},
+    )
+    candidate = snapshot(protocol="2026-07-28")
+    report = compare_snapshots(baseline, candidate, profile())
+
+    assert report.status == "INDETERMINATE"
+    assert "protocol_version_mismatch" in report.blockers
+    assert any(item.rule_id == "MRC-EVIDENCE-003" for item in report.findings)
+
+
+def test_previously_accepted_consumer_input_rejected_by_candidate_is_breaking():
+    baseline = snapshot()
+    candidate = snapshot(
+        server_version="1.1.0",
+        schema={
+            "type": "object",
+            "properties": {
+                "query": {"type": "string"},
+                "limit": {"type": "integer", "minimum": 1},
+            },
+            "required": ["query", "limit"],
+            "additionalProperties": False,
+        },
+    )
+    consumer = profile(
+        examples=[{"id": "known-query", "tool": "search", "input": {"query": "mcp"}}]
+    )
+
+    report = compare_snapshots(baseline, candidate, consumer)
+
+    assert report.status == "BREAKING"
+    finding = next(item for item in report.findings if item.rule_id == "MRC-COMPAT-003")
+    assert finding.evidence["baseline_accepted"] is True
+    assert finding.evidence["candidate_accepted"] is False
+
+
+def test_incomplete_candidate_catalog_cannot_prove_tool_removal():
+    baseline = snapshot()
+    candidate = snapshot(complete=False)
+    candidate["tools"] = {}
+
+    consumer = profile(required=["search"])
+    report = compare_snapshots(baseline, candidate, consumer)
+
+    assert report.status == "INDETERMINATE"
+    assert "catalog_incomplete" in report.blockers
+    assert not any(item.rule_id == "MRC-COMPAT-001" for item in report.findings)
+
+
+def test_required_tool_removed_from_complete_catalog_is_breaking():
+    baseline = snapshot()
+    candidate = snapshot(server_version="1.1.0")
+    candidate["tools"] = {}
+
+    report = compare_snapshots(
+        baseline,
+        candidate,
+        profile(required=["search"]),
+    )
+
+    assert report.status == "BREAKING"
+    assert any(item.rule_id == "MRC-COMPAT-001" for item in report.findings)
+
+
+def test_identical_snapshots_return_no_break_found():
+    baseline = snapshot()
+    candidate = deepcopy(baseline)
+    report = compare_snapshots(baseline, candidate, profile())
+
+    assert report.status == "NO_BREAK_FOUND"
+
+
+def test_output_schema_change_is_not_asserted_as_runtime_break():
+    baseline = snapshot(output_schema={"type": "object"})
+    candidate = snapshot(server_version="1.1.0")
+    report = compare_snapshots(baseline, candidate, profile())
+
+    assert report.status == "INDETERMINATE"
+    assert any(item.rule_id == "MRC-EVIDENCE-003" for item in report.findings)

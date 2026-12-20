@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "context": {
+    "server_identity": "fixture://billing-mcp",
+    "server_version": "1.3.0",
+    "protocol_version": "2026-07-28",
+    "client": {
+      "name": "sample-invoice-agent",
+      "version": "0.8.0",
+      "capabilities": {}
+    },
+    "transport": "stdio",
+    "authorization": {
+      "profile_id": "sample-public-profile",
+      "fingerprint": "sha256:synthetic-public-fixture"
+    },
+    "capture": {
+      "layer": "wire",
+      "catalog_complete": true
+    }
+  },
+  "tools": [
+    {
+      "name": "create_invoice",
+      "description": "Create an invoice in the synthetic example service.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "amount": {"type": "number", "exclusiveMinimum": 0},
+          "currency": {"type": "string", "minLength": 3, "maxLength": 3}
+        },
+        "required": ["amount", "currency"],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "invoice_id": {"type": "string"},
+          "status": {"type": "string"}
+        },
+        "required": ["invoice_id", "status"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

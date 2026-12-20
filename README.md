@@ -1,54 +1,125 @@
-# MCP Tool Contract
+# MCP Release Check
 
-**A local-first quality and change-analysis toolkit for Model Context Protocol (MCP) tool definitions.**
+**Evidence-aware compatibility assurance for Model Context Protocol releases.**
 
-> **Project status: initial scaffold.** The analyzer, rule engine, CLI, and GitHub Action are not implemented yet. This repository is being repurposed on 2026-12-20; its earlier Git history belongs to a minimal, unrelated RDP workflow predecessor and is not evidence of prior MCP development or adoption.
+MCP Release Check compares two saved tool-catalog snapshots and asks two separate questions:
 
-MCP Tool Contract aims to help maintainers review the quality and compatibility of MCP tool definitions before they ship. It will focus on machine-readable tool schemas, annotation consistency, and meaningful changes between manifest revisions.
+1. Are these captures comparable enough to support a release-level conclusion?
+2. Within that comparable evidence, is there a demonstrated break for the supplied consumer profile?
 
-## Planned capabilities
+It is deliberately not a generic manifest linter, live MCP scanner, or protocol conformance suite.
 
-- **Schema analysis:** validate tool input schemas and report actionable structural issues.
-- **Annotation consistency:** review declared hints such as `readOnlyHint`, `destructiveHint`, `idempotentHint`, and `openWorldHint` without treating hints as proof of runtime behavior.
-- **Manifest diffing:** identify additions, removals, and potentially breaking changes to tool contracts.
-- **CI reporting:** produce deterministic JSON and SARIF reports suitable for code review.
-- **Local-first operation:** inspect supplied files without executing tools or contacting MCP servers.
+> **Status: early alpha (0.1.0).** The first local comparison engine and three-state verdict are implemented. The format and rules are experimental and may change before 1.0. The repository was transparently repurposed on 2026-12-20; earlier Git history belongs to an unrelated minimal RDP workflow and is not evidence of prior MCP development or adoption.
 
-These are project goals, not features currently available.
+## Why this exists
 
-## Design principles
+A tool catalog is observed through a particular protocol revision, client, transport, authorization context, and capture layer. A difference between two JSON files is not automatically a server-release regression.
 
-1. **Static analysis first.** Never invoke an MCP tool as part of ordinary analysis.
-2. **No false security guarantees.** Metadata is evidence about declarations, not proof of implementation behavior.
-3. **Deterministic findings.** The same input and rule version should produce the same result.
-4. **Actionable output.** Findings should identify the affected tool, JSON path, rule ID, severity, and remediation.
-5. **Privacy by default.** Analysis should run locally. No telemetry or remote upload is planned.
+The MCP 2026-07-28 revision uses per-request protocol metadata and a stateless core; earlier revisions use the legacy initialization model. A dual-era implementation may expose different behavior depending on which protocol era the client uses. MCP tool definitions may also declare outputSchema, while tool results may carry structuredContent. Those are related contract surfaces, but an observed difference must be interpreted in its capture context.
 
-## Planned development
+This project therefore keeps protocol/client context and the observed contract separate. A mismatch in context produces an INDETERMINATE result rather than an invented server regression.
 
-The initial milestone is to define a stable input format, implement schema validation, and establish a rule model with tests. Annotation checks, manifest comparison, CLI output, and GitHub Action integration will follow as separately tested milestones.
+References:
+- [MCP 2026-07-28 specification announcement](https://blog.modelcontextprotocol.io/posts/2026-07-28/)
+- [MCP versioning and compatibility](https://modelcontextprotocol.io/docs/2026-07-28/learn/versioning)
+- [MCP tools: structured content and output schemas](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
 
-See [docs/architecture.md](docs/architecture.md), [docs/rule-catalog.md](docs/rule-catalog.md), and [CONTRIBUTING.md](CONTRIBUTING.md).
+## Verdicts
+
+| Verdict | Meaning |
+|---|---|
+| BREAKING | Comparable captures contain concrete evidence that a declared consumer dependency or a previously accepted consumer input is no longer supported. |
+| NO_BREAK_FOUND | No break was found within the supplied evidence and analyzed scope. This is not a proof of universal compatibility. |
+| INDETERMINATE | Context differs, evidence is incomplete, a relevant change lacks consumer examples, or the observed evidence cannot support attribution. |
+
+BREAKING is emitted only when the capture contexts are comparable. If a candidate rejects an example but the protocol, client, transport, authorization fingerprint, or capture layer differs, the result is INDETERMINATE.
+
+## Quick start
+
+Python 3.11 or newer is required.
+
+    python -m venv .venv
+    # Activate the environment, then:
+    python -m pip install -e ".[dev]"
+
+    mcp-release-check compare \
+      examples/baseline.snapshot.json \
+      examples/candidate.snapshot.json \
+      --consumer-profile examples/consumer-profile.json
+
+The synthetic example intentionally adds a newly required customer_id. The consumer example was accepted by the baseline and is rejected by the candidate, so the expected verdict is BREAKING.
+
+Machine-readable reports:
+
+    mcp-release-check compare baseline.json candidate.json --format json
+    mcp-release-check compare baseline.json candidate.json --format sarif --output results.sarif
+
+Exit codes are CI-friendly:
+
+| Code | Verdict |
+|---:|---|
+| 0 | NO_BREAK_FOUND |
+| 1 | BREAKING |
+| 2 | INDETERMINATE or invalid input |
+
+Treat exit code 2 as requiring human review, not as success.
+
+## Snapshot format
+
+Each snapshot contains:
+
+- schema_version: currently 1.
+- context.server_identity and context.server_version.
+- context.protocol_version.
+- context.client: name, version, and declared capabilities.
+- context.transport.
+- context.authorization: a profile label and optional fingerprint.
+- context.capture: capture layer (wire, sdk, or manual) and catalog_complete.
+- tools: tool names and their inputSchema, plus optional outputSchema and descriptive metadata.
+
+See the baseline example and candidate example.
+
+Authorization profile IDs and fingerprints are user-supplied labels. They do not prove the effective permissions granted by a server. Never put OAuth tokens, passwords, cookies, or other credentials in a snapshot.
+
+## Consumer profile
+
+A consumer profile can identify required tools and provide concrete input examples:
+
+    {
+      "consumer": "my-client",
+      "required_tools": ["search"],
+      "required_tools_complete": true,
+      "input_examples": [
+        {"id": "search-smoke", "tool": "search", "input": {"query": "MCP"}}
+      ],
+      "input_examples_complete": true
+    }
+
+The completeness flags describe the coverage of the consumer profile supplied by its author. They are declarations, not independently verified facts. Input examples provide evidence for those instances only; they do not prove compatibility for every possible input.
+
+## Safety and scope boundaries
+
+- Local files only. No server connections, tool invocations, or network requests.
+- JSON Schema Draft 2020-12 validation through the established jsonschema library.
+- External $ref and $dynamicRef retrieval is rejected; local fragment references are allowed.
+- Input files are size- and nesting-bounded.
+- No OAuth secrets, credentials, or telemetry.
+- Output-schema changes are reported as declaration changes, not runtime-output failures.
+- This is not the official MCP conformance suite and does not establish runtime behavior.
 
 ## Development
 
-Python 3.11 or newer is planned.
+    python -m pip install -e ".[dev]"
+    ruff check .
+    ruff format --check .
+    pytest
 
-```bash
-python -m venv .venv
-# Activate the virtual environment, then:
-python -m pip install -e ".[dev]"
-pytest
-ruff check .
-ruff format --check .
-```
-
-The current scaffold only verifies package metadata. Analyzer functionality is not yet available.
+See Architecture, Protocol context, Rule catalog, and Contributing.
 
 ## Project history
 
-This repository was previously named `FREERDP` and contained a single GitHub Actions workflow for a temporary RDP runner. That workflow has been removed. The repository is being repurposed transparently; the MCP Tool Contract project begins on **2026-12-20**. The preserved Git history is historical provenance only.
+The repository was previously named FREERDP and contained a minimal, unrelated RDP workflow. The project was repurposed transparently on 2026-12-20. The preserved Git history is historical provenance only; it does not represent earlier MCP Release Check development, users, or adoption.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See LICENSE.
