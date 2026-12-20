@@ -57,9 +57,7 @@ def profile(*, examples=None, required=None, complete=True, examples_complete=Tr
 
 
 def evidence_request(report, trigger):
-    return next(
-        item for item in report.next_evidence if item["trigger"] == trigger
-    )
+    return next(item for item in report.next_evidence if item["trigger"] == trigger)
 
 
 def test_protocol_era_difference_is_indeterminate_not_a_server_break():
