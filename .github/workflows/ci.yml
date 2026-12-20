@@ -83,5 +83,16 @@ jobs:
       - name: Install MCP Release Check
         run: python -m pip install .
 
-      - name: Capture baseline and candidate with official MCP Inspector
+      - name: Capture with Inspector and compare with mcpward
+        env:
+          MCPRC_ARTIFACT_DIR: ${{ runner.temp }}/mcp-release-check-e2e-evidence
         run: bash tests/integration/run_inspector_capture.sh
+
+      - name: Upload reproducible comparison evidence
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mcp-release-check-e2e-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}/mcp-release-check-e2e-evidence/
+          if-no-files-found: error
+          retention-days: 30
