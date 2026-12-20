@@ -120,7 +120,12 @@ function handleMessage(line) {
     send({
       jsonrpc: "2.0",
       id: request.id,
-      result: { tools: [searchTool] },
+      result: {
+        resultType: "complete",
+        tools: [searchTool],
+        ttlMs: 0,
+        cacheScope: "public",
+      },
     });
     return;
   }
