@@ -79,9 +79,7 @@ def build_inspector_snapshot(
     tools_metadata_raw: bytes | None = None
     if tools_list_metadata_path is not None:
         metadata_value, tools_metadata_raw = _read_json(Path(tools_list_metadata_path))
-        tools_metadata_result = _unwrap_result(
-            metadata_value, "raw tools-list response metadata"
-        )
+        tools_metadata_result = _unwrap_result(metadata_value, "raw tools-list response metadata")
 
     def response_field(name: str) -> Any:
         cli_has_value = name in tools_result
@@ -113,9 +111,7 @@ def build_inspector_snapshot(
     result_type = response_field("resultType")
     cache_scope = response_field("cacheScope")
     ttl_ms = response_field("ttlMs")
-    if result_type is not None and (
-        not isinstance(result_type, str) or not result_type.strip()
-    ):
+    if result_type is not None and (not isinstance(result_type, str) or not result_type.strip()):
         raise ValueError("tools-list resultType must be a non-empty string")
     if cache_scope is not None and cache_scope not in {"public", "private"}:
         raise ValueError("tools-list cacheScope must be public or private")
