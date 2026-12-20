@@ -30,6 +30,7 @@ capture() {
     --cli \
     env "MCP_FIXTURE_VERSION=$version" "MCP_FIXTURE_BREAKING=$breaking" \
     "MCP_FIXTURE_DISCOVERY_OUT=$tools_context" \
+    "MCP_FIXTURE_TOOLS_LIST_METADATA_OUT=$tmp_dir/$prefix-tools-metadata.json" \
     node tests/integration/stdio_fixture.mjs \
     --protocol-era "$protocol_era" \
     --method tools/list \
@@ -68,6 +69,7 @@ PY
     "$tmp_dir/$prefix-initialize.json" \
     --server-identity "fixture://mcp-release-check-ci" \
     --transport stdio \
+    --tools-list-metadata-json "$tmp_dir/$prefix-tools-metadata.json" \
     --client-version "$client_version" \
     --client-name "$client_name" \
     --inspector-version "$inspector_version" \
