@@ -2,6 +2,8 @@
 
 ## 0.1.0 - 2026-12-20 (unreleased alpha)
 
+- Added offline import of complete multi-page tools/list wire captures with request/response correlation, cursor-chain validation, duplicate-tool detection, bounded bundle loading, and per-page SHA-256 evidence.
+
 Initial public prototype of MCP Release Check.
 
 - Introduced versioned baseline and candidate snapshot loading.

@@ -58,7 +58,47 @@ The object is an operator-supplied record of the client configuration. It is not
 
 The importer checks for nextCursor in the imported tools/list response. It also retains resultType, cacheScope, and ttlMs as capture evidence; changes to these fields are reported as INDETERMINATE because cache runtime behavior is not analyzed. When present, it marks the snapshot incomplete and warns that only one page was imported. It never infers that an omitted tool was deleted from an incomplete catalog.
 
-Fetch all pages and create a normalized complete catalog before relying on tool-removal findings. The current importer intentionally does not silently follow cursors or make additional network requests.
+The single-page Inspector importer intentionally does not follow cursors or make additional network requests. It keeps the catalog incomplete whenever nextCursor is present.
+
+For a complete, auditable pagination chain, save the raw JSON-RPC request and response for every page, then use the separate offline importer:
+
+    mcp-release-check import-tools-list-pages \
+      captures/tools-list-pages/manifest.json \
+      inspector-initialize.json \
+      --server-identity "https://example.test/mcp" \
+      --transport http \
+      --client-name "my-mcp-client" \
+      --client-version "1.4.2" \
+      --authorization-profile "production-read-only" \
+      --authorization-fingerprint "sha256:NON_SECRET_CONTEXT_FINGERPRINT" \
+      --collector-version "capture-harness/1.0" \
+      --protocol-era modern \
+      --output snapshots/release-1.0.0.json
+
+The manifest is a JSON object with format "mcp-release-check.tools-list-pages", schema_version 1, and an ordered pages array. Each entry names a request and response JSON file relative to the manifest directory:
+
+    {
+      "format": "mcp-release-check.tools-list-pages",
+      "schema_version": 1,
+      "pages": [
+        {
+          "request": "page-001-request.json",
+          "response": "page-001-response.json"
+        },
+        {
+          "request": "page-002-request.json",
+          "response": "page-002-response.json"
+        }
+      ]
+    }
+
+Each request file must preserve the JSON-RPC 2.0 tools/list request, including its request id and params.cursor when requesting a later page. Each response file must preserve the matching JSON-RPC 2.0 response and complete result object, including tools, nextCursor, and the protocol's response metadata. The importer verifies request/response ids, the cursor chain, that the final page terminates, and that tool names do not repeat across pages. It rejects missing pages, inconsistent resultType/cacheScope, path traversal, reused files, and oversized bundles.
+
+The importer stores page counts, tool counts, metadata and SHA-256 hashes for the manifest, requests, responses and page tool arrays. It never writes opaque cursor values into the snapshot. It uses the minimum ttlMs across pages as the aggregate freshness hint while retaining each page's actual ttlMs in page evidence. All page responses must use the same resultType and cacheScope. For 2026-07-28, every page must contain resultType, cacheScope and ttlMs.
+
+The page importer is still offline. It does not send the requests, follow cursors, or validate that the server's underlying dataset remained unchanged while the pages were collected. Capture all pages under one server build, client, transport and effective authorization context, preferably within one session and short capture window. The request/response files are evidence supplied by the operator; their hashes establish byte integrity after capture, not the authenticity of the collector or the truth of the operator's context labels. The resulting capture layer is recorded as wire, so compare it with another wire capture rather than an Inspector SDK projection.
+
+The importer accepts at most 128 pages, 5,000 tools and 8 MiB of aggregate manifest, initialize, request and response files. Each individual JSON document remains subject to the 2 MiB limit.
 
 ## 4. Compare releases
 
