@@ -117,3 +117,63 @@ def test_extreme_json_number_is_rejected(tmp_path):
     path.write_text('{"value": 1e999}', encoding="utf-8")
     with pytest.raises(ValueError, match="non-finite JSON number"):
         load_snapshot(path)
+
+
+def test_snapshot_rejects_tool_catalog_over_limit():
+    from mcp_release_check.loader import MAX_TOOLS
+
+    document = valid_document()
+    document["tools"] = [{}] * (MAX_TOOLS + 1)
+
+    with pytest.raises(ValueError, match="tool limit"):
+        parse_snapshot(document)
+
+
+def test_schema_node_walker_has_a_hard_limit():
+    from mcp_release_check.loader import MAX_SCHEMA_NODES
+
+    document = valid_document()
+    document["tools"][0]["inputSchema"] = {
+        "type": "object",
+        "properties": {
+            f"field_{index}": {"type": "string"} for index in range(MAX_SCHEMA_NODES + 1)
+        },
+    }
+
+    with pytest.raises(ValueError, match="node limit"):
+        parse_snapshot(document)
+
+
+def test_consumer_profile_rejects_too_many_input_examples(tmp_path):
+    import json
+
+    from mcp_release_check.loader import MAX_INPUT_EXAMPLES, load_consumer_profile
+
+    path = tmp_path / "consumer.json"
+    profile = {
+        "consumer": "test-client",
+        "input_examples": [
+            {"tool": "search", "input": {"query": "x"}}
+            for _ in range(MAX_INPUT_EXAMPLES + 1)
+        ],
+    }
+    path.write_text(json.dumps(profile), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="input_examples exceeds"):
+        load_consumer_profile(path)
+
+
+def test_consumer_profile_rejects_too_many_required_tools(tmp_path):
+    import json
+
+    from mcp_release_check.loader import MAX_REQUIRED_TOOLS, load_consumer_profile
+
+    path = tmp_path / "consumer.json"
+    profile = {
+        "consumer": "test-client",
+        "required_tools": [f"tool_{index}" for index in range(MAX_REQUIRED_TOOLS + 1)],
+    }
+    path.write_text(json.dumps(profile), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="required_tools exceeds"):
+        load_consumer_profile(path)

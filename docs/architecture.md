@@ -1,3 +1,4 @@
+
 # Architecture
 
 ## Product boundary
@@ -6,34 +7,38 @@ MCP Release Check is a local, offline, evidence-aware comparator for saved MCP t
 
 ## Data flow
 
-    Baseline snapshot          Candidate snapshot
-           |                           |
-           +-------------+-------------+
-                         |
-                 Bounded JSON loader
-                         |
-            Schema and metadata validation
-                         |
-                 Context comparability
-                         |
-           +-------------+--------------+
-           |                            |
-     Catalog differences       Consumer input examples
-           |                            |
-           +-------------+--------------+
-                         |
-                Evidence aggregation
-                         |
-           BREAKING / NO_BREAK_FOUND /
-                 INDETERMINATE
-                         |
-                  JSON / SARIF / text
+    Inspector initialize + tools/list JSON
+              (captured separately)
+                     |
+             Local Inspector importer
+                     |
+         Source hashes + context provenance
+                     |
+       Baseline snapshot / Candidate snapshot
+                     |
+              Bounded JSON loader
+                     |
+        Schema and metadata validation
+                     |
+             Comparability gate
+                     |
+       +-------------+--------------+
+       |                            |
+ Catalog differences       Consumer input examples
+       |                            |
+       +-------------+--------------+
+                     |
+            Evidence aggregation
+                     |
+      BREAKING / NO_BREAK_FOUND / INDETERMINATE
+                     |
+               JSON / SARIF / text
 
 ## Snapshot model
 
-A snapshot has a versioned local document format. Its context records server identity and build, protocol revision, client identity/version/capabilities, server-declared capabilities, transport, authorization profile, and capture layer/completeness. Its tools array records declared tool contracts.
+A snapshot has a versioned local document format. Its context records server identity and build, protocol revision, client identity/version/capabilities, server-declared capabilities and instructions, transport, authorization profile, capture layer/completeness, capture time and import time.
 
-The normalized representation retains the source document digest, server-declared capabilities, and tool definitions. Inspector imports also retain hashes of the initialize and tools/list source files, the collector version, protocol-era setting, and import timestamp. Findings identify the relevant tool and evidence fields. The current implementation does not build a persistent graph database.
+Inspector imports retain hashes of the initialize and tools/list source files, collector version, requested protocol era, and import timestamp. The original capture timestamp is null unless the operator supplies a timezone-aware ISO 8601 value. Import time must never be treated as capture time.
 
 ## Comparability gate
 
@@ -41,55 +46,48 @@ The current gate requires matching:
 
 - server identity;
 - protocol revision, known to this release;
-- client name, version, and declared capabilities;
+- client name, version and declared capabilities;
 - transport;
 - capture layer;
 - authorization profile ID and fingerprint.
 
-The server build is expected to change between baseline and candidate. An unknown server build, malformed protocol revision, or unrecognized protocol revision prevents a release-level attribution. These values are retained as evidence gaps rather than rejected as malformed snapshot JSON. A catalog marked incomplete prevents conclusions about missing tools.
+The server build is expected to change between baseline and candidate. An unknown server build, malformed or unrecognized protocol revision, different client context, transport, capture layer or authorization fingerprint prevents release attribution.
 
-A matching authorization fingerprint is still only supplied evidence. It does not prove that the server granted identical effective permissions.
+Authorization profile IDs and fingerprints are user-supplied context labels. They do not prove the effective permissions granted by a server.
 
 ## Compatibility evidence
 
 ### Required tool removal
 
-A removed tool is classified as breaking only when both catalogs are complete, the contexts are comparable, and the consumer profile declares that tool as a dependency.
+A removed tool is classified as breaking only when both catalogs are complete, contexts are comparable, and the consumer profile declares that tool as a dependency. If contexts differ, the absence is recorded as non-attributable evidence. If a dependency is absent from both observed catalogs, the report is indeterminate.
 
 ### Input-schema regression
 
-The engine validates each supplied consumer input against both the baseline and candidate input schemas. An input accepted by the baseline and rejected by the candidate is concrete, reproducible evidence for that input.
-
-This is example-based analysis, not a proof that every possible input remains valid. If an input schema changes but no sufficiently declared consumer example corpus exists, the verdict remains indeterminate.
+The engine validates each supplied consumer input against both the baseline and candidate schemas. An input accepted by the baseline and rejected by the candidate is reproducible evidence for that input only. It does not prove that all valid input instances were covered.
 
 ### Output-schema changes
 
-A changed or removed outputSchema is reported as a declaration change. It is not treated as proof that runtime outputs changed or that a consuming client broke. Runtime output evidence is outside the first MVP.
+A changed or removed outputSchema is a declaration change, not proof that runtime outputs changed or that a consuming client broke.
+
+### Server capabilities and instructions
+
+Changes in server-declared capabilities or initialize instructions are reported as out-of-scope evidence and produce INDETERMINATE. This release focuses on tool catalogs and does not silently ignore these other surfaces.
 
 ## Three-valued decision
 
-The result is BREAKING only when context is comparable and concrete breaking evidence exists. If a required tool is missing but the capture contexts differ, the report records the absence as non-attributable evidence rather than misclassifying it as a removal or an unused dependency. If a consumer dependency is absent from both snapshots, the report is INDETERMINATE. If capture contexts differ, evidence is incomplete, or a material change is not covered by consumer evidence, the result is INDETERMINATE. NO_BREAK_FOUND is limited to the analyzed scope.
+- BREAKING requires comparable context and concrete consumer-linked evidence.
+- NO_BREAK_FOUND means no break was found within the supplied evidence and analysis scope.
+- INDETERMINATE means context differs, evidence is incomplete, a dependency cannot be evaluated, or a change falls outside the analyzed surface.
 
 ## Resource and trust boundaries
 
-- Maximum document size: 2 MiB.
+- Maximum JSON document size: 2 MiB.
 - Maximum JSON nesting depth: 64.
-- Duplicate JSON keys are rejected.
-- JSON Schema Draft 2020-12 is validated with jsonschema.
-- External schema references are rejected; analysis never retrieves remote references. Local JSON Pointer and anchor references must resolve within the supplied schema.
-- Inputs are treated as untrusted data.
-- No subprocesses, tool execution, sockets, or automatic network lookups are part of the analyzer or Inspector importer. The separate Inspector CLI collection step is operator-run and outside this process.
-
-
-## Inspector capture adapter
-
-MCP Inspector is an upstream capture client, not a dependency that this process launches. The operator runs its CLI separately and saves its initialize and tools/list JSON outputs. The local importer verifies the envelopes, records source-file hashes, marks paginated catalogs incomplete, then runs the ordinary snapshot validator.
-
-This boundary intentionally avoids embedding an arbitrary stdio command launcher or a second MCP protocol client in the release comparator.
-
-
-## Inspector capture adapter
-
-MCP Inspector is an upstream capture client, not a dependency that this process launches. The operator runs its CLI separately and saves its initialize and tools/list JSON outputs. The local importer verifies the envelopes, records source-file hashes, marks paginated catalogs incomplete, then runs the ordinary snapshot validator.
-
-This boundary intentionally avoids embedding an arbitrary stdio command launcher or a second MCP protocol client in the release comparator.
+- Maximum JSON Schema nodes per schema: 10,000.
+- Maximum tools per snapshot: 5,000.
+- Maximum required tools per consumer profile: 5,000.
+- Maximum consumer input examples per profile: 5,000.
+- Duplicate JSON keys, non-standard constants and non-finite numbers are rejected.
+- JSON Schema Draft 2020-12 is validated through the established jsonschema library.
+- External schema references are rejected; local JSON Pointer and anchor references must resolve.
+- No subprocesses, tool execution, sockets or automatic network lookups are part of the analyzer or Inspector importer. The separate Inspector CLI collection step is operator-run and outside this process.

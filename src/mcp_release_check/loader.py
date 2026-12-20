@@ -15,6 +15,10 @@ from jsonschema.exceptions import SchemaError
 
 MAX_DOCUMENT_BYTES = 2 * 1024 * 1024
 MAX_NESTING_DEPTH = 64
+MAX_SCHEMA_NODES = 10_000
+MAX_TOOLS = 5_000
+MAX_REQUIRED_TOOLS = 5_000
+MAX_INPUT_EXAMPLES = 5_000
 KNOWN_PROTOCOL_VERSIONS = {"2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25", "2026-07-28"}
 
 
@@ -107,7 +111,7 @@ _MAP_SCHEMA_KEYWORDS = {
 }
 
 
-def _schema_nodes(root: dict[str, Any]) -> list[dict[str, Any]]:
+def _schema_nodes(root: dict[str, Any], label: str) -> list[dict[str, Any]]:
     """Walk only JSON Schema positions, not arbitrary instance data such as const/examples."""
     nodes: list[dict[str, Any]] = []
     stack = [root]
@@ -115,6 +119,10 @@ def _schema_nodes(root: dict[str, Any]) -> list[dict[str, Any]]:
         node = stack.pop()
         if not isinstance(node, dict):
             continue
+        if len(nodes) >= MAX_SCHEMA_NODES:
+            raise ValueError(
+                f"{label}: JSON Schema exceeds the node limit of {MAX_SCHEMA_NODES}"
+            )
         nodes.append(node)
         for keyword in _SINGLE_SCHEMA_KEYWORDS:
             child = node.get(keyword)
@@ -171,7 +179,7 @@ def _resolve_local_reference(
 
 
 def _check_local_references(schema: dict[str, Any], label: str) -> None:
-    nodes = _schema_nodes(schema)
+    nodes = _schema_nodes(schema, label)
     for node in nodes:
         for keyword in ("$ref", "$dynamicRef"):
             reference = node.get(keyword)
@@ -244,6 +252,8 @@ def parse_snapshot(
     tools_value = document.get("tools")
     if not isinstance(tools_value, list):
         raise ValueError(f"{source}.tools must be an array")
+    if len(tools_value) > MAX_TOOLS:
+        raise ValueError(f"{source}.tools exceeds the tool limit of {MAX_TOOLS}")
 
     tools: dict[str, dict[str, Any]] = {}
     for index, tool_value in enumerate(tools_value):
@@ -297,10 +307,18 @@ def load_consumer_profile(path: str | Path | None) -> dict[str, Any]:
         isinstance(item, str) and item.strip() for item in required_tools
     ):
         raise ValueError(f"{source}.required_tools must be an array of non-empty strings")
+    if len(required_tools) > MAX_REQUIRED_TOOLS:
+        raise ValueError(
+            f"{source}.required_tools exceeds the limit of {MAX_REQUIRED_TOOLS}"
+        )
     if len(set(required_tools)) != len(required_tools):
         raise ValueError(f"{source}.required_tools must not contain duplicates")
     if not isinstance(examples, list):
         raise ValueError(f"{source}.input_examples must be an array")
+    if len(examples) > MAX_INPUT_EXAMPLES:
+        raise ValueError(
+            f"{source}.input_examples exceeds the limit of {MAX_INPUT_EXAMPLES}"
+        )
 
     normalized_examples: list[dict[str, Any]] = []
     for index, example_value in enumerate(examples):

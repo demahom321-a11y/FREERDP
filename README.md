@@ -2,22 +2,17 @@
 
 **Evidence-aware compatibility assurance for Model Context Protocol releases.**
 
-MCP Release Check compares two saved tool-catalog snapshots and asks two separate questions:
+MCP Release Check compares two saved MCP tool-catalog snapshots and answers two questions: are the captures comparable, and is there concrete evidence that an identified consumer breaks?
 
-1. Are these captures comparable enough to support a release-level conclusion?
-2. Within that comparable evidence, is there a demonstrated break for the supplied consumer profile?
+It is not a generic manifest linter, live MCP scanner, or protocol conformance suite.
 
-It is deliberately not a generic manifest linter, live MCP scanner, or protocol conformance suite.
-
-> **Status: early alpha (0.1.0).** The first local comparison engine and three-state verdict are implemented. The format and rules are experimental and may change before 1.0. The repository was transparently repurposed on 2026-12-20; earlier Git history belongs to an unrelated minimal RDP workflow and is not evidence of prior MCP development or adoption.
+> **Status: early alpha (0.1.0).** The snapshot format and findings are experimental and may change before 1.0. The repository was transparently repurposed on 2026-12-20 from an unrelated minimal RDP workflow. Earlier Git history is retained for provenance only and is not evidence of earlier MCP development or adoption.
 
 ## Why this exists
 
-A tool catalog is observed through a particular protocol revision, client, transport, authorization context, and capture layer. A difference between two JSON files is not automatically a server-release regression.
+A tool catalog is observed through a particular protocol revision, client, transport, authorization context and capture layer. A difference between two JSON files is not automatically a server-release regression.
 
-The MCP 2026-07-28 revision uses per-request protocol metadata and a stateless core; earlier revisions use the legacy initialization model. A dual-era implementation may expose different behavior depending on which protocol era the client uses. MCP tool definitions may also declare outputSchema, while tool results may carry structuredContent. Those are related contract surfaces, but an observed difference must be interpreted in its capture context.
-
-This project therefore keeps protocol/client context and the observed contract separate. A mismatch in context produces an INDETERMINATE result rather than an invented server regression. Unknown server build labels and unknown or malformed protocol revision strings are retained in the report as evidence gaps.
+The MCP 2026-07-28 revision uses per-request protocol metadata and a stateless core; earlier revisions use the legacy initialization model. A dual-era implementation may expose different behavior depending on protocol era. Tool definitions may declare outputSchema, while tool results may carry structuredContent. These contract surfaces must be interpreted in the context in which they were captured.
 
 References:
 - [MCP 2026-07-28 specification announcement](https://blog.modelcontextprotocol.io/posts/2026-07-28/)
@@ -30,59 +25,59 @@ References:
 |---|---|
 | BREAKING | Comparable captures contain concrete evidence that a declared consumer dependency or a previously accepted consumer input is no longer supported. |
 | NO_BREAK_FOUND | No break was found within the supplied evidence and analyzed scope. This is not a proof of universal compatibility. |
-| INDETERMINATE | Context differs, evidence is incomplete, a relevant change lacks consumer examples, or the observed evidence cannot support attribution. |
+| INDETERMINATE | Context differs, evidence is incomplete, a relevant change lacks consumer examples, or the observed evidence falls outside the analyzer's scope. |
 
-BREAKING is emitted only when the capture contexts are comparable. If a candidate rejects an example but the protocol, client, transport, authorization fingerprint, or capture layer differs, the result is INDETERMINATE.
+A context mismatch never becomes a release-attributed breaking verdict. This applies to protocol, client, transport, authorization, capture layer, server capability and server-instruction differences.
 
-## Quick start
+## Installation and quick start
 
-Python 3.11 or newer is required.
+Python 3.11 or newer is required. The CI matrix validates Python 3.11 through 3.15.
 
     python -m venv .venv
     # Activate the environment, then:
-    python -m pip install -e ".[dev]"
+    python -m pip install .
+
+Compare the included synthetic example:
 
     mcp-release-check compare \
       examples/baseline.snapshot.json \
       examples/candidate.snapshot.json \
       --consumer-profile examples/consumer-profile.json
 
-The synthetic example intentionally adds a newly required customer_id. The consumer example was accepted by the baseline and is rejected by the candidate, so the expected verdict is BREAKING. The project imports saved MCP Inspector CLI captures; it does not itself connect to servers or launch their commands.
+The example adds a newly required customer_id. A consumer input accepted by the baseline and rejected by the candidate produces BREAKING.
 
 Machine-readable reports:
 
     mcp-release-check compare baseline.json candidate.json --format json
     mcp-release-check compare baseline.json candidate.json --format sarif --output results.sarif
 
-Exit codes are CI-friendly:
+Exit codes: 0 = NO_BREAK_FOUND, 1 = BREAKING, 2 = INDETERMINATE or invalid input. Treat code 2 as requiring review.
 
-| Code | Verdict |
-|---:|---|
-| 0 | NO_BREAK_FOUND |
-| 1 | BREAKING |
-| 2 | INDETERMINATE or invalid input |
+## Import a saved MCP Inspector capture
 
-Treat exit code 2 as requiring human review, not as success.
+Use the official MCP Inspector CLI to save initialize and tools/list JSON outputs:
 
-## Snapshot format
+    npx @modelcontextprotocol/inspector --cli --server-url "$MCP_SERVER_URL" --transport http --protocol-era modern --method initialize --format json > inspector-initialize.json
+    npx @modelcontextprotocol/inspector --cli --server-url "$MCP_SERVER_URL" --transport http --protocol-era modern --method tools/list --format json > inspector-tools.json
 
-Each snapshot contains:
+Import the saved files locally:
 
-- schema_version: currently 1.
-- context.server_identity and context.server_version.
-- context.protocol_version.
-- context.client: name, version, and declared capabilities.
-- context.server_capabilities: capabilities reported by the server's initialize response.
-- context.transport.
-- context.authorization: a profile label and optional fingerprint.
-- context.capture: capture layer (wire, sdk, or manual) and catalog_complete.
-- tools: tool names and their inputSchema, plus optional outputSchema and descriptive metadata.
+    mcp-release-check import-inspector \
+      inspector-tools.json \
+      inspector-initialize.json \
+      --server-identity "https://example.test/mcp" \
+      --transport http \
+      --client-version "YOUR_INSPECTOR_VERSION" \
+      --authorization-profile "production-read-only" \
+      --authorization-fingerprint "sha256:NON_SECRET_CONTEXT_FINGERPRINT" \
+      --protocol-era modern \
+      --output snapshots/release-1.0.0.json
 
-See the baseline example and candidate example.
+The importer records source-file SHA-256 digests, client/server context, and collector metadata. Original capture time is null unless you supply --captured-at with a timezone-aware ISO 8601 timestamp; imported_at is recorded separately. It detects nextCursor and marks a catalog incomplete rather than inferring deletion. It supports stdio and Streamable HTTP, not legacy SSE yet.
 
-Authorization profile IDs and fingerprints are user-supplied labels. They do not prove the effective permissions granted by a server. Never put OAuth tokens, passwords, cookies, or other credentials in a snapshot.
+The importer does not execute Inspector, start a server or make network requests. Live collection is an explicit operator-run MCP Inspector CLI operation. See [the full capture guide](docs/inspector-import.md).
 
-## Consumer profile
+## Consumer profiles
 
 A consumer profile can identify required tools and provide concrete input examples:
 
@@ -96,16 +91,22 @@ A consumer profile can identify required tools and provide concrete input exampl
       "input_examples_complete": true
     }
 
-The completeness flags describe the coverage of the consumer profile supplied by its author. They are declarations, not independently verified facts. Input examples provide evidence for those instances only; they do not prove compatibility for every possible input.
+Completeness flags are declarations made by the profile author, not independently verified facts. Input examples prove acceptance or rejection for those instances only.
+
+## GitHub Action
+
+The composite Action emits JSON and SARIF. The default `fail-on: INDETERMINATE` is fail-closed. Use `BREAKING` to fail only on a proven break, or `NEVER` for report-only use. See [the Action guide](docs/github-action.md).
 
 ## Safety and scope boundaries
 
-- The comparison engine and Inspector importer operate on local files only. They do not connect to servers, invoke tools, execute commands, or make network requests. Live collection is an explicit, separate MCP Inspector CLI operation run by the operator.
+- The comparison engine and importer read local files only.
+- No server connections, tool invocations, command execution or automatic network requests.
 - JSON Schema Draft 2020-12 validation through the established jsonschema library.
-- External $ref and $dynamicRef retrieval is rejected; local fragment references must resolve within the supplied schema. Non-standard JSON constants and non-finite numbers are rejected.
-- Input files are size- and nesting-bounded.
-- No OAuth secrets, credentials, or telemetry.
-- Output-schema changes are reported as declaration changes, not runtime-output failures.
+- External $ref and $dynamicRef retrieval is rejected; local references must resolve.
+- JSON inputs are bounded by size and nesting; schema nodes, tools, dependencies and examples have explicit count limits.
+- Duplicate JSON keys, non-standard constants and non-finite numbers are rejected.
+- No credentials, secrets or telemetry.
+- Output-schema changes are declaration changes, not runtime-output failures.
 - This is not the official MCP conformance suite and does not establish runtime behavior.
 
 ## Development
@@ -114,39 +115,19 @@ The completeness flags describe the coverage of the consumer profile supplied by
     ruff check .
     ruff format --check .
     pytest
+    python -m build --sdist --wheel
+    python -m twine check dist/*
 
-See [Architecture](docs/architecture.md), [Protocol context](docs/protocol-context.md), [Rule catalog](docs/rule-catalog.md), [Inspector import](docs/inspector-import.md), [Competitive landscape](docs/competitive-landscape.md), the [GitHub Action guide](docs/github-action.md), and [Contributing](CONTRIBUTING.md). Reusable action metadata is defined in action.yml.
+## Project status and release gates
+
+The CI matrix validates Python 3.11–3.15, runs tests, builds wheel/sdist, checks distribution metadata and installs the built wheel. A separate workflow smoke-tests the composite GitHub Action.
+
+The project still requires a reproducible public-server capture, independent validation of the capture procedure and a pinned executable comparison with mcpward before any 1.0 or superiority claim. No external adoption is claimed. See [Architecture](docs/architecture.md), [Protocol context](docs/protocol-context.md), [Rule catalog](docs/rule-catalog.md), [Competitive landscape](docs/competitive-landscape.md), [Benchmark protocol](docs/benchmark-protocol.md), [Roadmap](docs/roadmap.md) and [Release checklist](docs/release-checklist.md).
 
 ## Project history
 
-The repository was previously named FREERDP and contained a minimal, unrelated RDP workflow. The project was repurposed transparently on 2026-12-20. The preserved Git history is historical provenance only; it does not represent earlier MCP Release Check development, users, or adoption.
-
-
-## Import a saved MCP Inspector capture
-
-Use the official MCP Inspector CLI to save initialize and tools/list JSON outputs, then import them locally:
-
-    mcp-release-check import-inspector \
-      inspector-tools.json \
-      inspector-initialize.json \
-      --server-identity "https://example.test/mcp" \
-      --transport http \
-      --client-version "YOUR_INSPECTOR_VERSION" \
-      --authorization-profile "production-read-only" \
-      --authorization-fingerprint "sha256:NON_SECRET_CONTEXT_FINGERPRINT" \
-      --protocol-era modern \
-      --output snapshots/release-1.0.0.json
-
-The importer records source-file SHA-256 digests, client/server context, and capture metadata. It refuses to store URL credentials or query strings, and marks a catalog incomplete when the Inspector output contains nextCursor. It does not execute Inspector, start a server, or perform network requests. See [the full capture guide](docs/inspector-import.md).
-
-## GitHub Action
-
-The composite Action accepts baseline/candidate snapshots and a consumer profile, then emits JSON and SARIF reports. The default \`fail-on: INDETERMINATE\` is fail-closed. Use \`BREAKING\` for a less strict gate or \`NEVER\` for report-only workflows. See [the Action guide](docs/github-action.md).
-
-## Engineering status
-
-The unit suite and CI matrix test local evidence semantics; they are not proof of compatibility with every live MCP server. The project still requires a reproducible public-server capture and a pinned executable comparison with mcpward before any 1.0 or superiority claim. See [Roadmap](docs/roadmap.md), [Release checklist](docs/release-checklist.md), and [Benchmark protocol](docs/benchmark-protocol.md).
+The repository was previously named FREERDP and contained a minimal, unrelated RDP workflow. It was repurposed transparently on 2026-12-20. The preserved Git history does not represent earlier MCP Release Check development, users or adoption.
 
 ## License
 
-MIT. See LICENSE.
+MIT. See [LICENSE](LICENSE).
