@@ -220,3 +220,64 @@ def test_legacy_tools_list_keeps_backward_compatibility_without_modern_cache_fie
         "ttl_ms": None,
         "has_next_cursor": False,
     }
+
+
+def test_modern_inspector_projection_accepts_hashed_wire_metadata_sidecar(tmp_path):
+    source = json.loads((FIXTURES / "tools-list.json").read_text(encoding="utf-8"))
+    for field in ("resultType", "cacheScope", "ttlMs"):
+        source["result"].pop(field)
+    tools_path = tmp_path / "inspector-projected-tools.json"
+    tools_path.write_text(json.dumps(source), encoding="utf-8")
+
+    metadata = {
+        "resultType": "complete",
+        "cacheScope": "private",
+        "ttlMs": 0,
+        "nextCursor": None,
+    }
+    metadata_path = tmp_path / "tools-list-wire-metadata.json"
+    metadata_path.write_text(json.dumps(metadata), encoding="utf-8")
+
+    document, _ = build_snapshot(
+        tools_path=tools_path,
+        tools_list_metadata_path=metadata_path,
+    )
+    provenance = document["context"]["capture"]["provenance"]
+
+    assert provenance["tools_list_response"] == {
+        "result_type": "complete",
+        "cache_scope": "private",
+        "ttl_ms": 0,
+        "has_next_cursor": False,
+    }
+    assert provenance["tools_list_metadata_source"] == "wire-sidecar"
+    assert len(provenance["artifacts"]["tools_list_metadata_sha256"]) == 64
+
+
+def test_modern_inspector_projection_requires_wire_metadata_sidecar(tmp_path):
+    source = json.loads((FIXTURES / "tools-list.json").read_text(encoding="utf-8"))
+    for field in ("resultType", "cacheScope", "ttlMs"):
+        source["result"].pop(field)
+    tools_path = tmp_path / "inspector-projected-tools.json"
+    tools_path.write_text(json.dumps(source), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="supply --tools-list-metadata-json"):
+        build_snapshot(tools_path=tools_path)
+
+
+def test_wire_metadata_sidecar_rejects_conflicts_with_inspector_result(tmp_path):
+    metadata_path = tmp_path / "conflicting-metadata.json"
+    metadata_path.write_text(
+        json.dumps(
+            {
+                "resultType": "complete",
+                "cacheScope": "public",
+                "ttlMs": 0,
+                "nextCursor": None,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="cacheScope differs"):
+        build_snapshot(tools_list_metadata_path=metadata_path)
