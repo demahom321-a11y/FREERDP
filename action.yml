@@ -12,9 +12,9 @@ inputs:
     required: false
     default: ""
   fail-on:
-    description: "BREAKING (default), INDETERMINATE, or NEVER."
+    description: "INDETERMINATE (default, fail closed), BREAKING, or NEVER."
     required: false
-    default: BREAKING
+    default: INDETERMINATE
   report-dir:
     description: Directory for generated reports.
     required: false

@@ -20,14 +20,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13"]
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
 
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90e1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
@@ -43,3 +45,18 @@ jobs:
 
       - name: Run tests
         run: pytest
+
+      - name: Build source distribution and wheel
+        run: python -m build --sdist --wheel
+
+      - name: Validate distribution metadata
+        run: python -m twine check dist/*
+
+      - name: Install built wheel and verify CLI entry point
+        shell: bash
+        run: |
+          set -euo pipefail
+          wheel="$(find dist -maxdepth 1 -name '*.whl' -print -quit)"
+          test -n "$wheel"
+          python -m pip install --no-deps --force-reinstall "$wheel"
+          mcp-release-check --help

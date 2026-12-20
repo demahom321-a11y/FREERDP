@@ -121,46 +121,32 @@ See [Architecture](docs/architecture.md), [Protocol context](docs/protocol-conte
 
 The repository was previously named FREERDP and contained a minimal, unrelated RDP workflow. The project was repurposed transparently on 2026-12-20. The preserved Git history is historical provenance only; it does not represent earlier MCP Release Check development, users, or adoption.
 
+
+## Import a saved MCP Inspector capture
+
+Use the official MCP Inspector CLI to save initialize and tools/list JSON outputs, then import them locally:
+
+    mcp-release-check import-inspector \
+      inspector-tools.json \
+      inspector-initialize.json \
+      --server-identity "https://example.test/mcp" \
+      --transport http \
+      --client-version "YOUR_INSPECTOR_VERSION" \
+      --authorization-profile "production-read-only" \
+      --authorization-fingerprint "sha256:NON_SECRET_CONTEXT_FINGERPRINT" \
+      --protocol-era modern \
+      --output snapshots/release-1.0.0.json
+
+The importer records source-file SHA-256 digests, client/server context, and capture metadata. It refuses to store URL credentials or query strings, and marks a catalog incomplete when the Inspector output contains nextCursor. It does not execute Inspector, start a server, or perform network requests. See [the full capture guide](docs/inspector-import.md).
+
+## GitHub Action
+
+The composite Action accepts baseline/candidate snapshots and a consumer profile, then emits JSON and SARIF reports. The default \`fail-on: INDETERMINATE\` is fail-closed. Use \`BREAKING\` for a less strict gate or \`NEVER\` for report-only workflows. See [the Action guide](docs/github-action.md).
+
+## Engineering status
+
+The unit suite and CI matrix test local evidence semantics; they are not proof of compatibility with every live MCP server. The project still requires a reproducible public-server capture and a pinned executable comparison with mcpward before any 1.0 or superiority claim. See [Roadmap](docs/roadmap.md), [Release checklist](docs/release-checklist.md), and [Benchmark protocol](docs/benchmark-protocol.md).
+
 ## License
 
 MIT. See LICENSE.
-
-
-## Import a saved MCP Inspector capture
-
-Use the official MCP Inspector CLI to save initialize and tools/list JSON outputs, then import them locally:
-
-    mcp-release-check import-inspector \
-      inspector-tools.json \
-      inspector-initialize.json \
-      --server-identity "https://example.test/mcp" \
-      --transport http \
-      --client-version "YOUR_INSPECTOR_VERSION" \
-      --authorization-profile "production-read-only" \
-      --authorization-fingerprint "sha256:NON_SECRET_CONTEXT_FINGERPRINT" \
-      --protocol-era modern \
-      --output snapshots/release-1.0.0.json
-
-The importer records source-file SHA-256 digests and context metadata. It refuses to store URL credentials or query strings, and marks a catalog incomplete when the Inspector output contains nextCursor. It does not execute Inspector, start a server, or perform network requests. See [the full capture guide](docs/inspector-import.md).
-
-Live collection is a separate, operator-run MCP Inspector CLI operation. Keep the server build and capture context stable between the initialize and tools/list captures.
-
-
-## Import a saved MCP Inspector capture
-
-Use the official MCP Inspector CLI to save initialize and tools/list JSON outputs, then import them locally:
-
-    mcp-release-check import-inspector \
-      inspector-tools.json \
-      inspector-initialize.json \
-      --server-identity "https://example.test/mcp" \
-      --transport http \
-      --client-version "YOUR_INSPECTOR_VERSION" \
-      --authorization-profile "production-read-only" \
-      --authorization-fingerprint "sha256:NON_SECRET_CONTEXT_FINGERPRINT" \
-      --protocol-era modern \
-      --output snapshots/release-1.0.0.json
-
-The importer records hashes of both source files, server-declared capabilities, and capture metadata. It refuses to store URL credentials or query strings, and marks a catalog incomplete when the Inspector output contains nextCursor. It does not execute Inspector, start a server, or perform network requests. See [the full capture guide](docs/inspector-import.md).
-
-The comparison engine analyzes tool catalogs. If server capabilities change outside the tool surface (for example resources or prompts) it reports an indeterminate scope finding instead of silently ignoring those surfaces. Read the [benchmark protocol](docs/benchmark-protocol.md) and [competitive landscape](docs/competitive-landscape.md) before making comparative product claims.

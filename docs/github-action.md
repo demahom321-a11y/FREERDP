@@ -8,7 +8,7 @@ The repository includes a self-contained example at [examples/workflows/mcp-rele
 
 The action requires Python 3.11 or newer. The calling workflow should configure Python before invoking it.
 
-    - uses: actions/setup-python@v5
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
         python-version: "3.12"
 
@@ -29,10 +29,10 @@ Pin the action to a reviewed release tag or commit SHA. The repository has not p
 | baseline | yes | — | Baseline snapshot path. |
 | candidate | yes | — | Candidate snapshot path. |
 | consumer-profile | no | empty | Consumer dependencies and input examples. |
-| fail-on | no | BREAKING | BREAKING, INDETERMINATE, or NEVER. |
+| fail-on | no | INDETERMINATE | BREAKING, INDETERMINATE, or NEVER. |
 | report-dir | no | mcp-release-check-results | Directory for JSON and SARIF reports. |
 
-With fail-on set to BREAKING, the workflow fails on a proven breaking result. With INDETERMINATE, it fails on either a breaking or indeterminate result. With NEVER, it produces reports without failing on the verdict.
+The default is INDETERMINATE: the workflow fails on either a proven breaking result or an indeterminate result. Set BREAKING to fail only on a proven break, or NEVER for report-only use. Prefer the strict default for release gates.
 
 ## Outputs
 

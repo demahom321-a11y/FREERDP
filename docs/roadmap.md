@@ -1,0 +1,47 @@
+# Roadmap
+
+MCP Release Check is an early Alpha. This roadmap is an engineering plan, not a claim that the listed milestones have been completed.
+
+## 0.1.x Alpha: establish a safe evidence core
+
+- [x] Versioned local snapshot format.
+- [x] Deterministic three-valued comparison.
+- [x] Context comparability checks.
+- [x] Consumer-required tool and example-input evidence.
+- [x] JSON, text, and SARIF reports.
+- [x] Local import of saved MCP Inspector CLI captures.
+- [x] Source artifact hashes and pagination completeness handling.
+- [x] Unit regression coverage for context mismatches and evidence gaps.
+- [x] Composite GitHub Action with a tested smoke workflow.
+- [ ] Execute on a real public MCP server using a reviewed read-only context.
+- [ ] Validate the capture procedure with an independent maintainer.
+- [ ] Run the controlled mcpward comparison described in benchmark-protocol.md.
+
+## 0.2: make the evidence reproducible
+
+- [ ] Define a signed or externally archived capture bundle format; never store credentials.
+- [ ] Support multi-page tools/list catalogs only when every page is present and provenance is retained.
+- [ ] Add a provenance verifier for source artifact hashes and capture metadata.
+- [ ] Add an optional schema-language inclusion oracle after measuring supported dialect behavior and determinism.
+- [ ] Add rule-level false-positive and false-negative fixtures drawn from reviewed real repositories.
+- [ ] Add a fixture-server end-to-end harness covering legacy and modern protocol eras.
+
+## 0.3: improve ecosystem integration
+
+- [ ] Add tested import adapters for additional established MCP capture tools only when their provenance can be preserved.
+- [ ] Produce a maintained machine-readable protocol-version registry with clear update policy.
+- [ ] Document consumer-profile generation and evidence quality.
+- [ ] Obtain independent maintainer feedback and external pull requests.
+
+## 1.0: release gate
+
+A 1.0 release requires all of the following:
+
+1. Stable snapshot and report schemas with documented compatibility guarantees.
+2. Successful CI and distribution-build checks on the supported Python matrix.
+3. At least one public-server capture reproducible by another maintainer.
+4. A controlled, published competitor comparison with pinned versions and raw outputs.
+5. A reviewed security model and no unresolved high-severity issues.
+6. Evidence that an external maintainer or team used the tool to make a real release decision.
+
+A green unit-test suite alone is not sufficient evidence for 1.0.
