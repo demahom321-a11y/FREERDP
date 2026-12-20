@@ -323,6 +323,9 @@ def test_tools_list_cache_metadata_change_is_indeterminate():
     assert finding.level == "warning"
     assert finding.evidence["baseline_response_metadata"]["cache_scope"] == "public"
     assert finding.evidence["candidate_response_metadata"]["cache_scope"] == "private"
+    request = evidence_request(report, "cache_metadata_runtime_semantics")
+    assert "cache expiry" in request["action"]
+    assert "authorization partitions" in request["action"]
 
 
 def test_incomplete_catalog_recommends_complete_pagination_evidence():
