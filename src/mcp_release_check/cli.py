@@ -57,6 +57,14 @@ def _parser() -> argparse.ArgumentParser:
     )
     importer.add_argument("--transport", required=True, choices=("stdio", "http"))
     importer.add_argument(
+        "--tools-list-metadata-json",
+        type=Path,
+        help=(
+            "raw tools/list result metadata JSON sidecar; required for modern MCP "
+            "when the Inspector CLI projection omits resultType/cacheScope/ttlMs"
+        ),
+    )
+    importer.add_argument(
         "--client-version",
         required=True,
         help="exact MCP client version used for capture",
