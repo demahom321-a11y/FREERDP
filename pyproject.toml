@@ -29,7 +29,7 @@ classifiers = [
 [project.optional-dependencies]
 dev = [
   "pytest>=8.3",
-  "ruff>=0.9",
+  "ruff>=0.17.7",
 ]
 
 [tool.hatch.build.targets.wheel]
