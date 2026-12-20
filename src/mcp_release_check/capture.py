@@ -167,7 +167,8 @@ def build_inspector_snapshot(
             ) from exc
         if parsed_capture_time.tzinfo is None:
             raise ValueError(
-                "captured_at must include a timezone offset; naive local timestamps are not accepted"
+                "captured_at must include a timezone offset; "
+                "naive local timestamps are not accepted"
             )
         normalized_capture_time = parsed_capture_time.astimezone(UTC).isoformat(
             timespec="seconds"
