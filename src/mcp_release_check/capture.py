@@ -47,7 +47,6 @@ def _safe_identity(value: str) -> str:
     return identity
 
 
-
 MAX_TOOLS_LIST_PAGES = 128
 MAX_CAPTURE_BUNDLE_BYTES = 8 * 1024 * 1024
 TOOLS_LIST_PAGES_FORMAT = "mcp-release-check.tools-list-pages"
@@ -97,9 +96,7 @@ def build_tools_list_pages_snapshot(
     manifest_value, manifest_raw = _read_json(manifest_path)
     manifest = _require_mapping(manifest_value, "tools/list pages manifest")
     if manifest.get("format") != TOOLS_LIST_PAGES_FORMAT:
-        raise ValueError(
-            f"tools/list pages manifest format must be {TOOLS_LIST_PAGES_FORMAT!r}"
-        )
+        raise ValueError(f"tools/list pages manifest format must be {TOOLS_LIST_PAGES_FORMAT!r}")
     if manifest.get("schema_version") != 1:
         raise ValueError("tools/list pages manifest schema_version must be 1")
     if set(manifest) != {"format", "schema_version", "pages"}:
@@ -142,9 +139,7 @@ def build_tools_list_pages_snapshot(
         if set(entry) != {"request", "response"}:
             raise ValueError(f"{label} must contain exactly request and response paths")
 
-        request_path = _bundle_member_path(
-            base_directory, entry.get("request"), f"{label}.request"
-        )
+        request_path = _bundle_member_path(base_directory, entry.get("request"), f"{label}.request")
         response_path = _bundle_member_path(
             base_directory, entry.get("response"), f"{label}.response"
         )
@@ -164,22 +159,17 @@ def build_tools_list_pages_snapshot(
         response = _require_mapping(response_value, f"page {index + 1} JSON-RPC response")
 
         if request.get("jsonrpc") != "2.0" or request.get("method") != "tools/list":
-            raise ValueError(
-                f"page {index + 1} request must be a JSON-RPC 2.0 tools/list request"
-            )
+            raise ValueError(f"page {index + 1} request must be a JSON-RPC 2.0 tools/list request")
         if response.get("jsonrpc") != "2.0":
             raise ValueError(f"page {index + 1} response must be a JSON-RPC 2.0 response")
 
         request_id = request.get("id")
         response_id = response.get("id")
-        valid_id = (
-            (isinstance(request_id, str) and bool(request_id.strip()))
-            or (isinstance(request_id, int) and not isinstance(request_id, bool))
+        valid_id = (isinstance(request_id, str) and bool(request_id.strip())) or (
+            isinstance(request_id, int) and not isinstance(request_id, bool)
         )
         if not valid_id:
-            raise ValueError(
-                f"page {index + 1} request id must be a non-empty string or integer"
-            )
+            raise ValueError(f"page {index + 1} request id must be a non-empty string or integer")
         if type(response_id) is not type(request_id) or response_id != request_id:
             raise ValueError(f"page {index + 1} response id does not match its request id")
         if request_id in seen_request_ids:
@@ -245,9 +235,7 @@ def build_tools_list_pages_snapshot(
 
         for tool_index, tool_value in enumerate(tools_value):
             tool = _require_mapping(tool_value, f"page {index + 1} tools[{tool_index}]")
-            name = _require_text(
-                tool.get("name"), f"page {index + 1} tools[{tool_index}].name"
-            )
+            name = _require_text(tool.get("name"), f"page {index + 1} tools[{tool_index}].name")
             if name in tool_names:
                 raise ValueError(f"duplicate tool name across tools/list pages: {name!r}")
             tool_names.add(name)

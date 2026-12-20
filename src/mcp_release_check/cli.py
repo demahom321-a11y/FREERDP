@@ -167,9 +167,7 @@ def _import_tools_list_pages(args: argparse.Namespace) -> int:
         captured_at=args.captured_at,
     )
     destination = write_snapshot(document, args.output, overwrite=args.force)
-    page_count = document["context"]["capture"]["provenance"]["tools_list_response"][
-        "page_count"
-    ]
+    page_count = document["context"]["capture"]["provenance"]["tools_list_response"]["page_count"]
     print(f"Imported {len(document['tools'])} tool(s) from {page_count} tools/list page(s).")
     print(f"Snapshot: {destination}")
     print("Catalog complete: yes")

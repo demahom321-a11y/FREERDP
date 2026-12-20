@@ -288,7 +288,6 @@ def test_wire_metadata_sidecar_rejects_conflicts_with_inspector_result(tmp_path)
         build_snapshot(tools_list_metadata_path=metadata_path)
 
 
-
 def build_pages_snapshot(manifest_name="manifest.json", **overrides):
     args = {
         "pages_manifest_path": PAGES_FIXTURES / manifest_name,
@@ -330,9 +329,7 @@ def test_multi_page_wire_import_is_accepted_by_published_snapshot_schema():
     from jsonschema import Draft202012Validator
 
     document, _ = build_pages_snapshot()
-    schema = json.loads(
-        (ROOT / "schemas" / "snapshot.schema.json").read_text(encoding="utf-8")
-    )
+    schema = json.loads((ROOT / "schemas" / "snapshot.schema.json").read_text(encoding="utf-8"))
 
     Draft202012Validator.check_schema(schema)
     Draft202012Validator(schema).validate(document)
@@ -349,9 +346,7 @@ def test_multi_page_wire_import_rejects_cursor_chain_mismatch(tmp_path):
         "page-002-response.json",
     ):
         (tmp_path / name).write_bytes((source_dir / name).read_bytes())
-    wrong_request = json.loads(
-        (source_dir / "page-002-request.json").read_text(encoding="utf-8")
-    )
+    wrong_request = json.loads((source_dir / "page-002-request.json").read_text(encoding="utf-8"))
     wrong_request["params"]["cursor"] = "not-the-returned-cursor"
     (tmp_path / "page-002-request-wrong-cursor.json").write_text(
         json.dumps(wrong_request), encoding="utf-8"
@@ -372,13 +367,9 @@ def test_multi_page_wire_import_rejects_response_id_mismatch(tmp_path):
         "page-002-response.json",
     ):
         (tmp_path / name).write_bytes((source_dir / name).read_bytes())
-    response = json.loads(
-        (tmp_path / "page-002-response.json").read_text(encoding="utf-8")
-    )
+    response = json.loads((tmp_path / "page-002-response.json").read_text(encoding="utf-8"))
     response["id"] = 999
-    (tmp_path / "page-002-response.json").write_text(
-        json.dumps(response), encoding="utf-8"
-    )
+    (tmp_path / "page-002-response.json").write_text(json.dumps(response), encoding="utf-8")
 
     with pytest.raises(ValueError, match="does not match its request id"):
         build_pages_snapshot(pages_manifest_path=tmp_path / "manifest.json")
@@ -395,12 +386,8 @@ def test_multi_page_wire_import_rejects_duplicate_tools_across_pages(tmp_path):
         "page-002-response.json",
     ):
         (tmp_path / name).write_bytes((source_dir / name).read_bytes())
-    first = json.loads(
-        (tmp_path / "page-001-response.json").read_text(encoding="utf-8")
-    )
-    second = json.loads(
-        (tmp_path / "page-002-response.json").read_text(encoding="utf-8")
-    )
+    first = json.loads((tmp_path / "page-001-response.json").read_text(encoding="utf-8"))
+    second = json.loads((tmp_path / "page-002-response.json").read_text(encoding="utf-8"))
     second["result"]["tools"] = first["result"]["tools"]
     (tmp_path / "page-002-response.json").write_text(
         json.dumps(second), encoding="utf-8"
@@ -445,13 +432,9 @@ def test_multi_page_wire_import_rejects_cursor_loop(tmp_path):
         "page-002-response.json",
     ):
         (tmp_path / name).write_bytes((source_dir / name).read_bytes())
-    response = json.loads(
-        (tmp_path / "page-002-response.json").read_text(encoding="utf-8")
-    )
+    response = json.loads((tmp_path / "page-002-response.json").read_text(encoding="utf-8"))
     response["result"]["nextCursor"] = "opaque-cursor-page-2"
-    (tmp_path / "page-002-response.json").write_text(
-        json.dumps(response), encoding="utf-8"
-    )
+    (tmp_path / "page-002-response.json").write_text(json.dumps(response), encoding="utf-8")
 
     with pytest.raises(ValueError, match="cursor cycle"):
         build_pages_snapshot(pages_manifest_path=tmp_path / "manifest.json")
@@ -468,13 +451,9 @@ def test_multi_page_wire_import_rejects_inconsistent_cache_scope(tmp_path):
         "page-002-response.json",
     ):
         (tmp_path / name).write_bytes((source_dir / name).read_bytes())
-    response = json.loads(
-        (tmp_path / "page-002-response.json").read_text(encoding="utf-8")
-    )
+    response = json.loads((tmp_path / "page-002-response.json").read_text(encoding="utf-8"))
     response["result"]["cacheScope"] = "public"
-    (tmp_path / "page-002-response.json").write_text(
-        json.dumps(response), encoding="utf-8"
-    )
+    (tmp_path / "page-002-response.json").write_text(json.dumps(response), encoding="utf-8")
 
     with pytest.raises(ValueError, match="must remain consistent"):
         build_pages_snapshot(pages_manifest_path=tmp_path / "manifest.json")
