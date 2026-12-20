@@ -212,9 +212,7 @@ def test_authorization_context_mismatch_with_input_regression_is_indeterminate()
     assert report.status == "INDETERMINATE"
     assert report.comparable is False
     assert "authorization_context_mismatch" in report.blockers
-    finding = next(
-        item for item in report.findings if item.rule_id == "MRC-COMPAT-003"
-    )
+    finding = next(item for item in report.findings if item.rule_id == "MRC-COMPAT-003")
     assert finding.level == "warning"
     assert finding.evidence["baseline_accepted"] is True
     assert finding.evidence["candidate_accepted"] is False

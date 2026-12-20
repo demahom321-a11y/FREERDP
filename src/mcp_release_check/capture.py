@@ -134,9 +134,7 @@ def build_inspector_snapshot(
             "Inspector client configuration before relying on context comparability."
         )
 
-    captured_at = datetime.now(UTC).isoformat(timespec="seconds").replace(
-        "+00:00", "Z"
-    )
+    captured_at = datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
     document = {
         "schema_version": 1,
         "context": {
