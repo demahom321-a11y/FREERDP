@@ -38,7 +38,7 @@ MCP Release Check is a local, offline, evidence-aware comparator for saved MCP t
 
 A snapshot has a versioned local document format. Its context records server identity and build, protocol revision, client identity/version/capabilities, server-declared capabilities and instructions, transport, authorization profile, capture layer/completeness, capture time and import time.
 
-Inspector imports retain hashes of the initialize and tools/list source files, collector version, requested protocol era, and import timestamp. The original capture timestamp is null unless the operator supplies a timezone-aware ISO 8601 value. Import time must never be treated as capture time.
+Inspector imports retain hashes of the initialize and tools/list source files, collector version, requested protocol era, import timestamp, and the tools/list response metadata (`resultType`, `cacheScope`, `ttlMs`, and pagination cursor presence). The original capture timestamp is null unless the operator supplies a timezone-aware ISO 8601 value. Import time must never be treated as capture time. Modern protocol imports require the fields mandated by the 2026-07-28 tools/list result schema.
 
 ## Comparability gate
 
@@ -77,7 +77,7 @@ Changes in server-declared capabilities or initialize instructions are reported 
 
 - BREAKING requires comparable context and concrete consumer-linked evidence.
 - NO_BREAK_FOUND means no break was found within the supplied evidence and analysis scope.
-- INDETERMINATE means context differs, evidence is incomplete, a dependency cannot be evaluated, or a change falls outside the analyzed surface.
+- INDETERMINATE means context differs, evidence is incomplete, a dependency cannot be evaluated, or a change falls outside the analyzed surface. Changes to tools/list result classification or cache metadata are not silently ignored; they produce MRC-CHANGE-005 until their runtime client semantics are analyzed.
 
 ## Resource and trust boundaries
 
