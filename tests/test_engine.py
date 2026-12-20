@@ -283,3 +283,34 @@ def test_server_instructions_change_is_reported_as_out_of_scope():
     assert finding.level == "warning"
     assert finding.evidence["baseline_instructions_present"] is True
     assert finding.evidence["candidate_instructions_present"] is True
+
+
+def test_tools_list_cache_metadata_change_is_indeterminate():
+    baseline = snapshot()
+    candidate = snapshot(server_version="1.1.0")
+    baseline["context"]["capture"]["provenance"] = {
+        "tools_list_response": {
+            "result_type": "complete",
+            "cache_scope": "public",
+            "ttl_ms": 300000,
+            "has_next_cursor": False,
+        }
+    }
+    candidate["context"]["capture"]["provenance"] = {
+        "tools_list_response": {
+            "result_type": "complete",
+            "cache_scope": "private",
+            "ttl_ms": 0,
+            "has_next_cursor": False,
+        }
+    }
+
+    report = compare_snapshots(baseline, candidate, profile())
+
+    assert report.status == "INDETERMINATE"
+    finding = next(
+        item for item in report.findings if item.rule_id == "MRC-CHANGE-005"
+    )
+    assert finding.level == "warning"
+    assert finding.evidence["baseline_response_metadata"]["cache_scope"] == "public"
+    assert finding.evidence["candidate_response_metadata"]["cache_scope"] == "private"
