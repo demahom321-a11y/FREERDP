@@ -172,6 +172,7 @@ server:
   env:
     MCP_FIXTURE_VERSION: "1.0.0"
     MCP_FIXTURE_BREAKING: "0"
+    MCP_FIXTURE_ALLOW_LEGACY: "1"
     TOKEN: "fixture-token-a"
 expect:
   protocol_version: "2025-11-25"
@@ -192,6 +193,7 @@ server:
   env:
     MCP_FIXTURE_VERSION: "1.1.0"
     MCP_FIXTURE_BREAKING: "1"
+    MCP_FIXTURE_ALLOW_LEGACY: "1"
     TOKEN: "fixture-token-b"
 expect:
   protocol_version: "2025-11-25"
