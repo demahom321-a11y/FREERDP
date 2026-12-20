@@ -17,10 +17,7 @@ def render_text(report: ComparisonReport) -> str:
         f"MCP Release Check: {report.status}",
         f"Comparable captures: {'yes' if report.comparable else 'no'}",
         f"Findings: {len(report.findings)}",
-        (
-            "Baseline: "
-            f"{report.baseline_digest[:12]}  Candidate: {report.candidate_digest[:12]}"
-        ),
+        (f"Baseline: {report.baseline_digest[:12]}  Candidate: {report.candidate_digest[:12]}"),
     ]
     if report.blockers:
         lines.append("Comparability blockers:")
@@ -29,9 +26,7 @@ def render_text(report: ComparisonReport) -> str:
         lines.append("Findings:")
         for finding in report.findings:
             tool = f" [{finding.tool}]" if finding.tool else ""
-            lines.append(
-                f"  {finding.level.upper():7} {finding.rule_id}{tool}: {finding.message}"
-            )
+            lines.append(f"  {finding.level.upper():7} {finding.rule_id}{tool}: {finding.message}")
     else:
         lines.append("No contract changes or findings were detected in the analyzed scope.")
     if report.notes:
@@ -50,9 +45,7 @@ def render_sarif(report: ComparisonReport) -> str:
             {
                 "id": finding.rule_id,
                 "shortDescription": {"text": finding.rule_id},
-                "defaultConfiguration": {
-                    "level": level_map.get(finding.level, "note")
-                },
+                "defaultConfiguration": {"level": level_map.get(finding.level, "note")},
             },
         )
         results.append(
