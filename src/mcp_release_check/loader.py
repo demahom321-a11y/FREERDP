@@ -13,9 +13,7 @@ from jsonschema.exceptions import SchemaError
 
 MAX_DOCUMENT_BYTES = 2 * 1024 * 1024
 MAX_NESTING_DEPTH = 64
-KNOWN_PROTOCOL_VERSIONS = {
-    "2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25", "2026-07-28"
-}
+KNOWN_PROTOCOL_VERSIONS = {"2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25", "2026-07-28"}
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -121,13 +119,9 @@ def parse_snapshot(
     try:
         parsed_date = date.fromisoformat(protocol_version)
     except ValueError as exc:
-        raise ValueError(
-            f"{source}.context.protocol_version must use YYYY-MM-DD format"
-        ) from exc
+        raise ValueError(f"{source}.context.protocol_version must use YYYY-MM-DD format") from exc
     if parsed_date.isoformat() != protocol_version:
-        raise ValueError(
-            f"{source}.context.protocol_version must use canonical YYYY-MM-DD format"
-        )
+        raise ValueError(f"{source}.context.protocol_version must use canonical YYYY-MM-DD format")
 
     client = _require_mapping(context.get("client"), f"{source}.context.client")
     _require_text(client.get("name"), f"{source}.context.client.name")
@@ -138,13 +132,9 @@ def parse_snapshot(
     authorization = _require_mapping(
         context.get("authorization"), f"{source}.context.authorization"
     )
-    _require_text(
-        authorization.get("profile_id"), f"{source}.context.authorization.profile_id"
-    )
+    _require_text(authorization.get("profile_id"), f"{source}.context.authorization.profile_id")
     fingerprint = authorization.get("fingerprint")
-    if fingerprint is not None and (
-        not isinstance(fingerprint, str) or not fingerprint.strip()
-    ):
+    if fingerprint is not None and (not isinstance(fingerprint, str) or not fingerprint.strip()):
         raise ValueError(
             f"{source}.context.authorization.fingerprint must be a non-empty string or null"
         )
@@ -221,11 +211,13 @@ def load_consumer_profile(path: str | Path | None) -> dict[str, Any]:
         tool = _require_text(example.get("tool"), f"{source}.input_examples[{index}].tool")
         if "input" not in example:
             raise ValueError(f"{source}.input_examples[{index}].input is required")
-        normalized_examples.append({
-            "id": str(example.get("id", index + 1)),
-            "tool": tool,
-            "input": example["input"],
-        })
+        normalized_examples.append(
+            {
+                "id": str(example.get("id", index + 1)),
+                "tool": tool,
+                "input": example["input"],
+            }
+        )
 
     for field in ("required_tools_complete", "input_examples_complete"):
         if field in profile and not isinstance(profile[field], bool):
