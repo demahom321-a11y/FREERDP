@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
+from mcp_release_check.capture import build_inspector_snapshot, write_snapshot
 from mcp_release_check.engine import compare_snapshots
 from mcp_release_check.loader import load_consumer_profile, load_snapshot
 from mcp_release_check.reporting import render_json, render_sarif, render_text
@@ -14,9 +16,10 @@ from mcp_release_check.reporting import render_json, render_sarif, render_text
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="mcp-release-check",
-        description="Compare MCP release snapshots without executing tools or contacting servers.",
+        description="Evidence-aware compatibility analysis for saved MCP contract snapshots.",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
+
     compare = subparsers.add_parser("compare", help="compare baseline and candidate snapshots")
     compare.add_argument("baseline", type=Path, help="baseline snapshot JSON")
     compare.add_argument("candidate", type=Path, help="candidate snapshot JSON")
@@ -32,12 +35,64 @@ def _parser() -> argparse.ArgumentParser:
         help="report format (default: text)",
     )
     compare.add_argument("--output", type=Path, help="write the report to this file")
+
+    importer = subparsers.add_parser(
+        "import-inspector",
+        help="import saved MCP Inspector CLI initialize and tools/list JSON outputs",
+    )
+    importer.add_argument("tools_list", type=Path, help="saved Inspector tools/list --format json output")
+    importer.add_argument("server_info", type=Path, help="saved Inspector initialize --format json output")
+    importer.add_argument("--server-identity", required=True, help="stable server identity; do not include URL credentials or query strings")
+    importer.add_argument("--transport", required=True, choices=("stdio", "http"))
+    importer.add_argument("--client-version", required=True, help="exact MCP Inspector CLI version used for capture")
+    importer.add_argument("--client-capabilities-json", default="{}", help="JSON object describing the client capabilities used for capture")
+    importer.add_argument("--authorization-profile", required=True, help="user-defined authorization context label")
+    importer.add_argument("--authorization-fingerprint", help="optional stable, non-secret fingerprint of that authorization context")
+    importer.add_argument("--server-version", help="override serverInfo.version when the capture identifies it elsewhere")
+    importer.add_argument("--protocol-version", help="override the protocolVersion from initialize output")
+    importer.add_argument("--inspector-version", default="unknown", help="MCP Inspector CLI version (defaults to unknown)")
+    importer.add_argument("--protocol-era", choices=("legacy", "modern", "auto"), default="auto")
+    importer.add_argument("--output", type=Path, required=True, help="destination snapshot path")
+    importer.add_argument("--force", action="store_true", help="replace an existing destination snapshot")
+
     return parser
+
+
+def _import_inspector(args: argparse.Namespace) -> int:
+    capabilities = json.loads(args.client_capabilities_json)
+    if not isinstance(capabilities, dict):
+        raise ValueError("--client-capabilities-json must decode to a JSON object")
+
+    document, warnings = build_inspector_snapshot(
+        tools_path=args.tools_list,
+        server_info_path=args.server_info,
+        server_identity=args.server_identity,
+        transport=args.transport,
+        client_version=args.client_version,
+        authorization_profile=args.authorization_profile,
+        client_capabilities=capabilities,
+        authorization_fingerprint=args.authorization_fingerprint,
+        server_version_override=args.server_version,
+        protocol_version_override=args.protocol_version,
+        inspector_version=args.inspector_version,
+        protocol_era=args.protocol_era,
+    )
+    destination = write_snapshot(document, args.output, overwrite=args.force)
+    complete = document["context"]["capture"]["catalog_complete"]
+    print(f"Imported {len(document['tools'])} tool(s) from MCP Inspector.")
+    print(f"Snapshot: {destination}")
+    print(f"Catalog complete: {'yes' if complete else 'no'}")
+    for warning in warnings:
+        print(f"WARNING: {warning}", file=sys.stderr)
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
+        if args.command == "import-inspector":
+            return _import_inspector(args)
+
         baseline = load_snapshot(args.baseline)
         candidate = load_snapshot(args.candidate)
         profile = load_consumer_profile(args.consumer_profile)
@@ -50,7 +105,7 @@ def main(argv: list[str] | None = None) -> int:
     output = renderers[args.format](report)
     if args.output:
         try:
-            args.output.write_text(output + "\n", encoding="utf-8")
+            args.output.write_text(output + "\\n", encoding="utf-8")
         except OSError as exc:
             print(f"mcp-release-check: cannot write report: {exc}", file=sys.stderr)
             return 2
