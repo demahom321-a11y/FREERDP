@@ -14,15 +14,10 @@ from mcp_release_check.reporting import render_json, render_sarif, render_text
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="mcp-release-check",
-        description=(
-            "Compare MCP release snapshots without executing tools "
-            "or contacting servers."
-        ),
+        description="Compare MCP release snapshots without executing tools or contacting servers.",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
-    compare = subparsers.add_parser(
-        "compare", help="compare baseline and candidate snapshots"
-    )
+    compare = subparsers.add_parser("compare", help="compare baseline and candidate snapshots")
     compare.add_argument("baseline", type=Path, help="baseline snapshot JSON")
     compare.add_argument("candidate", type=Path, help="candidate snapshot JSON")
     compare.add_argument(
