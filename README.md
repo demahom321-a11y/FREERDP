@@ -4,7 +4,7 @@
 
 MCP Release Check is a research-driven open-source engineering project investigating how MCP tool contracts and client-side context changes can be assessed with reproducible evidence. It combines an offline release-comparison tool with separately scoped experimental probes, a Python client adapter, and context-fencing/delivery primitives. Each lane publishes its own evidence boundary; a passing local experiment is not presented as production security proof.
 
-The core comparator compares two saved MCP tool-catalog snapshots and asks whether the captures are comparable and whether concrete evidence shows that an identified consumer breaks?
+The core comparator compares two saved MCP tool-catalog snapshots and asks whether the captures are comparable and whether concrete evidence shows that an identified consumer breaks.
 
 It is not a generic manifest linter, live MCP scanner, or protocol conformance suite.
 
@@ -110,7 +110,7 @@ An optional SQLite backend persists Context Epoch Fence state across workers on 
 
 An optional `mcp-adapter` extra pins the official MCP Python SDK 2.4.0 and adds a `ContextFencedMCPClient` for `tools/call` and `tools/list`. It disables the SDK response cache, retains one epoch lease across MRTR continuations, fences configured sampling/elicitation/roots callbacks, and blocks blind mutating or unknown retries. A bounded `list_tools_pages` helper validates cursor chains and duplicate tool names.
 
-The adapter supports both the process-local in-memory fence and an experimental SQLite epoch authority for multiple processes on one host. The SQLite delivery-intent queue is available as a separate primitive, not an automatic host dispatcher. This is a research integration against the SDK's provisional middleware API, not a production policy gateway or multi-host fence. It does not validate OAuth credentials, prove a remote operation was rolled back, or guarantee that a server's catalog remained immutable across pages. See the [Python client adapter guide](docs/python-client-adapter.md) for the threat model, setup, and limits.
+The adapter supports both the process-local in-memory fence and an experimental SQLite epoch authority for multiple processes on one host. The separate `ContextBoundDeliveryDispatcher` can explicitly consume the SQLite delivery-intent queue when a host supplies the protected result resolver and awaited transport callback; it is not automatically wired into `ContextFencedMCPClient`. This is a research integration against the SDK's provisional middleware API, not a production policy gateway or multi-host fence. It does not validate OAuth credentials, prove a remote operation was rolled back, or guarantee that a server's catalog remained immutable across pages. See the [Python client adapter guide](docs/python-client-adapter.md) for the threat model, setup, and limits.
 
 ## Consumer profiles
 
