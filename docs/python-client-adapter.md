@@ -127,3 +127,14 @@ These are controlled tests, not tests against a public third-party server or a p
 - No remote effect can be undone by dropping a stale result.
 
 This is the first client integration gate, not a production-readiness claim.
+
+
+## Optional host-side delivery dispatcher
+
+For applications that enqueue results into the SQLite delivery-intent queue, the repository also provides `ContextBoundDeliveryDispatcher`. This is a separate host-side component; constructing a `ContextFencedMCPClient` does not install or activate it.
+
+The dispatcher accepts two host callbacks: a payload resolver for the protected result store and an asynchronous send callback. It claims one queue item, resolves the payload, obtains a per-fence dispatch gate, and renews that gate while awaiting the send callback. The callback receives the original `invocation_id`, `epoch`, and resolved payload.
+
+While the gate is active, a context transition through the same SQLite authority raises `ActiveDeliveryGateError`. The caller must handle this signal and must not switch the active identity before the send settles. A successful awaited send is marked `sent`; failure, cancellation, lease loss, or ambiguous completion becomes `unknown`, never an automatic retry. An expired gate is reconciled conservatively.
+
+The send callback must await the real transport write to completion. Do not create a background task and return early. This dispatcher serializes cooperating workers that share the same local SQLite authority, but it cannot include an external socket write in a database transaction. The recipient mailbox must still verify that the invocation ID and epoch match the intended active invocation before exposing the result. That framework-specific recipient gate remains a separate integration task.
