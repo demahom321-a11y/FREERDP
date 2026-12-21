@@ -189,7 +189,7 @@ jobs:
         with:
           name: context-transition-assurance-${{ github.sha }}
           path: |
-            ${{ runner.temp }}/context-transition-run.json
+            ${{ github.workspace }}/.context-transition-evidence/context-transition-run.json
             ${{ runner.temp }}/context-transition-verdict.json
           if-no-files-found: warn
           retention-days: 30
