@@ -134,13 +134,14 @@ The composite Action emits JSON and SARIF. The default `fail-on: INDETERMINATE` 
 
 ## Safety and scope boundaries
 
-- The comparison engine and importer read local files only.
-- No server connections, tool invocations, command execution or automatic network requests.
+- The core comparator and saved-capture importer read local files only. They do not connect to servers, invoke tools, execute commands, or make automatic network requests.
+- The optional Python SDK adapter is network-capable through the host-configured MCP client; it is separately version-pinned and experimentally scoped. See [the adapter guide](docs/python-client-adapter.md).
+- The optional delivery dispatcher sends through a host-supplied callback; its behavior depends on the host's protected result store, transport, and recipient-side invocation/epoch checks.
 - JSON Schema Draft 2020-12 validation through the established jsonschema library.
 - External $ref and $dynamicRef retrieval is rejected; local references must resolve.
 - JSON inputs are bounded by size and nesting; schema nodes, tools, dependencies and examples have explicit count limits.
 - Duplicate JSON keys, non-standard constants and non-finite numbers are rejected.
-- No credentials, secrets or telemetry.
+- The core analysis path does not collect credentials, secrets, or telemetry. Host integrations remain responsible for their own data handling.
 - Output-schema changes are declaration changes, not runtime-output failures.
 - This is not the official MCP conformance suite and does not establish runtime behavior.
 
