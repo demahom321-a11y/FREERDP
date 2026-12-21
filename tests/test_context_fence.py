@@ -12,7 +12,7 @@ from mcp_release_check.context_fence import (
 def binding(
     *,
     authorization: str = "a",
-    server: str = "s",
+    server: str = "b",
     protocol: str = "2026-07-28",
     catalog: str = "c",
 ) -> ContextBinding:
@@ -42,7 +42,7 @@ def test_operation_is_allowed_when_context_is_unchanged_at_both_release_boundari
     ("field", "replacement", "dimension"),
     [
         ("authorization", "b", "authorization_context"),
-        ("server", "t", "server_identity"),
+        ("server", "d", "server_identity"),
         ("protocol", "2025-11-25", "protocol_revision"),
         ("catalog", "d", "tool_catalog"),
     ],
@@ -197,7 +197,7 @@ def test_commit_callback_is_linearized_before_a_concurrent_context_transition():
 
     def transition():
         transition_started.set()
-        fence.transition(binding(server="t"))
+        fence.transition(binding(server="d"))
         transition_finished.set()
 
     result_holder = []
