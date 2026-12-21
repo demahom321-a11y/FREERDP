@@ -131,6 +131,7 @@ def test_dispatcher_holds_gate_during_send_and_renews_it(tmp_path: Path):
 
     asyncio.run(scenario())
 
+
 def test_dispatcher_marks_sender_failure_unknown_and_never_replays(tmp_path: Path):
     async def scenario():
         fence = SQLiteContextEpochFence(tmp_path / "send-failure.sqlite3", binding())
@@ -162,6 +163,7 @@ def test_dispatcher_marks_sender_failure_unknown_and_never_replays(tmp_path: Pat
         assert fence.transition(binding(server="d")).current_epoch == 2
 
     asyncio.run(scenario())
+
 
 def test_context_switch_during_payload_resolution_discards_before_send(tmp_path: Path):
     async def scenario():
@@ -197,6 +199,7 @@ def test_context_switch_during_payload_resolution_discards_before_send(tmp_path:
         assert fence.delivery_status(delivery_id) == "discarded"
 
     asyncio.run(scenario())
+
 
 def test_dispatch_claim_cannot_be_replaced_by_a_different_fence_key(tmp_path: Path):
     database = tmp_path / "fence-keys.sqlite3"
