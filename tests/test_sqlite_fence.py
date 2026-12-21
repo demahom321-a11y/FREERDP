@@ -21,11 +21,14 @@ def binding(
 ):
     from mcp_release_check.context_fence import ContextBinding
 
+    def fingerprint(value: str) -> str:
+        return value if len(value) == 64 else value * 64
+
     return ContextBinding(
-        authorization_context_fingerprint=authorization * 64,
-        server_identity_fingerprint=server * 64,
+        authorization_context_fingerprint=fingerprint(authorization),
+        server_identity_fingerprint=fingerprint(server),
         protocol_revision=protocol,
-        tool_catalog_fingerprint=catalog * 64,
+        tool_catalog_fingerprint=fingerprint(catalog),
     )
 
 
@@ -40,17 +43,22 @@ def _race_same_operation(database: str, barrier, result_queue) -> None:
 
 
 def _transition_many(database: str, worker: int, count: int, result_queue) -> None:
-    fence = SQLiteContextEpochFence(database, binding())
-    for item in range(count):
-        marker = f"{worker * count + item + 10:064x}"
-        updated = binding(
-            authorization=marker,
-            server=f"{worker + 20:064x}",
-            protocol=f"revision-{worker}-{item}",
-            catalog=f"{worker * count + item + 30:064x}",
-        )
-        fence.transition(updated)
-    result_queue.put(("done", worker))
+    try:
+        fence = SQLiteContextEpochFence(database, binding())
+        for item in range(count):
+            marker = f"{worker * count + item + 10:064x}"
+            updated = binding(
+                authorization=marker,
+                server=f"{worker + 20:064x}",
+                protocol=f"revision-{worker}-{item}",
+                catalog=f"{worker * count + item + 30:064x}",
+            )
+            fence.transition(updated)
+    except BaseException as exc:
+        result_queue.put(("error", repr(exc)))
+        raise
+    else:
+        result_queue.put(("done", worker))
 
 
 def test_sqlite_fence_persists_binding_and_epoch_across_instances(tmp_path: Path):
@@ -102,10 +110,10 @@ def test_concurrent_process_transitions_advance_one_monotonic_epoch(tmp_path: Pa
     ]
     for worker in workers:
         worker.start()
-    assert sorted(result_queue.get(timeout=30) for _ in workers) == [("done", 0), ("done", 1)]
     for worker in workers:
         worker.join(timeout=30)
         assert worker.exitcode == 0
+    assert sorted(result_queue.get(timeout=5) for _ in workers) == [("done", 0), ("done", 1)]
 
     observed = SQLiteContextEpochFence(database, binding())
     assert observed.epoch == 25
