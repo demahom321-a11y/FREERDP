@@ -29,6 +29,7 @@ from mcp_release_check.client_adapter import (
     UnfencedMCPRequestError,
 )
 from mcp_release_check.context_fence import ContextBinding, ContextEpochFence
+from mcp_release_check.sqlite_fence import SQLiteContextEpochFence
 
 
 def binding(auth: str = "a") -> ContextBinding:
@@ -271,3 +272,51 @@ async def test_tools_list_pages_reject_cursor_loops_duplicate_tools_and_page_cap
         )
         with pytest.raises(RuntimeError, match="page limit"):
             await client.list_tools_pages(max_pages=1)
+
+
+@pytest.mark.anyio
+async def test_streamable_http_adapter_uses_a_shared_sqlite_epoch_authority(tmp_path):
+    entered, release = anyio.Event(), anyio.Event()
+    calls = 0
+    database = tmp_path / "shared-fence.sqlite3"
+    fence = SQLiteContextEpochFence(database, binding(), fence_key="conversation-opaque-id")
+    server = MCPServer("SQLiteEpochFenceHTTP")
+
+    @server.tool()
+    async def mutate() -> str:
+        nonlocal calls
+        calls += 1
+        entered.set()
+        await release.wait()
+        return "effect completed"
+
+    errors: list[BaseException] = []
+    results: list[Any] = []
+    async with connected(server, fence) as (client, _raw):
+
+        async def invoke() -> None:
+            try:
+                results.append(
+                    await client.call_tool("mutate", effect=OperationEffect.MUTATING)
+                )
+            except BaseException as exc:
+                errors.append(exc)
+
+        async with anyio.create_task_group() as group:
+            group.start_soon(invoke)
+            with anyio.fail_after(10):
+                await entered.wait()
+            # A second authority instance models a separate worker/process connection.
+            other_worker = SQLiteContextEpochFence(
+                database,
+                binding(),
+                fence_key="conversation-opaque-id",
+            )
+            other_worker.transition(binding(authorization="g"))
+            release.set()
+
+    assert calls == 1
+    assert results == []
+    assert len(errors) == 1 and isinstance(errors[0], StaleContextOperationError)
+    assert errors[0].remote_outcome == "unknown"
+    assert fence.epoch == 2

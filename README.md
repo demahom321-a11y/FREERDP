@@ -100,6 +100,10 @@ The lab now includes a small reference model for in-flight result fencing. An op
 
 This builds on, rather than replaces, existing context-partitioning work in the Microsoft MCP caching tutorial and token-change handling in the TypeScript SDK. The module is not an OAuth validator, network proxy, distributed lock, rollback mechanism, or proof of a new vulnerability. See [Context Epoch Fence design, API and limits](docs/context-epoch-fence.md).
 
+## Experimental same-host multi-process fencing
+
+An optional SQLite backend persists Context Epoch Fence state across workers on one host and provides a durable queue of context-bound delivery intents. It stores opaque payload references, not tool outputs or credentials. It is not a multi-host consensus service or an exactly-once message broker. See the [SQLite Context Epoch Authority guide](docs/sqlite-context-fence.md) for its deployment limits and delivery ordering semantics.
+
 ## Experimental Python client adapter
 
 An optional `mcp-adapter` extra pins the official MCP Python SDK 2.4.0 and adds a process-local `ContextFencedMCPClient` for `tools/call` and `tools/list`. It disables the SDK response cache, retains one epoch lease across MRTR continuations, fences configured sampling/elicitation/roots callbacks, and blocks blind mutating or unknown retries. A bounded `list_tools_pages` helper validates cursor chains and duplicate tool names.
