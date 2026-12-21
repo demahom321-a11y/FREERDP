@@ -4,7 +4,7 @@
 
 GitHub records this repository as created on **2025-11-16**. Its earlier identity was **FREERDP**, and the retained pre-refocus history contains a small RDP-oriented workflow and related hands-on engineering work.
 
-That earlier work is part of the repository's technical lineage. It shared a practical engineering character with the present effort, but it addressed a different technical domain and was not an MCP implementation, MCP compatibility checker, client security adapter, or context-transition research project.
+That earlier work is part of the repository's engineering lineage. It had a practical, systems-oriented focus on building and validating a software workflow, which is thematically consistent with the engineering approach of the current project. Its implementation and problem domain were nevertheless RDP-specific. It was not an MCP implementation, MCP compatibility checker, client security adapter, or context-transition research project, and the current MCP components should not be represented as having been developed during that earlier period.
 
 ## Project refocus
 
@@ -13,7 +13,7 @@ On **2026-12-20**, the repository was deliberately refocused and renamed in purp
 1. How can an MCP tool-catalog release be compared without confusing a context change or incomplete capture with a server regression?
 2. How can MCP clients and hosts reason about in-flight results when authorization, server identity, protocol revision, or tool-catalog context changes?
 
-The first question produced the local, evidence-aware snapshot comparator and saved-capture importer. The second became a separate experimental lane for SDK behavior probes, context epochs, a Python SDK adapter, a same-host SQLite authority, and context-bound delivery.
+The first question produced the local, evidence-aware snapshot comparator and saved-capture importer. The second became a separate experimental lane for SDK behavior probes, context epochs, a Python SDK adapter, a same-host SQLite authority, and context-bound delivery. The earlier repository history is preserved as provenance; the timeline does not imply that current MCP code was mechanically derived from or already present in the RDP workflow.
 
 ## How to read the Git history
 
