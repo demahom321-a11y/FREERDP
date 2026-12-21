@@ -23,7 +23,6 @@ from mcp_release_check.transitions import (
 )
 
 
-
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="mcp-release-check",

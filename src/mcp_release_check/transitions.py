@@ -111,8 +111,7 @@ def evaluate_context_transition_run(
     controls = bundle["controls"]
     fresh_control_ok = controls["fresh_write"]["value_visible"] is True
     invalidation_control_ok = (
-        controls["invalidation"]["generation_after"]
-        > controls["invalidation"]["generation_before"]
+        controls["invalidation"]["generation_after"] > controls["invalidation"]["generation_before"]
         and controls["invalidation"]["stale_value_visible"] is False
     )
 
@@ -145,9 +144,7 @@ def evaluate_context_transition_run(
             )
 
     if duplicate_cases:
-        invalid_observations.append(
-            f"duplicate matrix cases: {', '.join(sorted(duplicate_cases))}"
-        )
+        invalid_observations.append(f"duplicate matrix cases: {', '.join(sorted(duplicate_cases))}")
     if unexpected:
         invalid_observations.append(f"unexpected matrix keys: {sorted(unexpected)!r}")
 
@@ -204,11 +201,7 @@ def evaluate_context_transition_run(
         "cross_identity_cases_observed": len(cross_identity_cases),
         "fresh_values_overwritten": len(overwritten_fresh_cases),
         "affected_cache_scopes": sorted(
-            {
-                case["cache_scope"]
-                for case in cases
-                if case["case_id"] in stale_value_cases
-            }
+            {case["cache_scope"] for case in cases if case["case_id"] in stale_value_cases}
         ),
         "fresh_write_control_passed": fresh_control_ok,
         "invalidation_control_passed": invalidation_control_ok,
@@ -261,8 +254,7 @@ def render_context_transition_text(report: dict[str, Any]) -> str:
         lines.append("Findings:")
         for finding in report["findings"]:
             lines.append(
-                f"  {finding['id']} [{finding['level']}]: "
-                f"{finding['title']} - {finding['message']}"
+                f"  {finding['id']} [{finding['level']}]: {finding['title']} - {finding['message']}"
             )
     else:
         lines.append("No stale-write finding was observed in the analyzed scenario matrix.")

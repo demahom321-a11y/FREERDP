@@ -24,9 +24,7 @@ def valid_run() -> dict:
                 state = "stale"
                 cases.append(
                     {
-                        "case_id": (
-                            f"{scope}/{relation}/{'fresh' if fresh_write else 'none'}"
-                        ),
+                        "case_id": (f"{scope}/{relation}/{'fresh' if fresh_write else 'none'}"),
                         "cache_scope": scope,
                         "server_identity_relation": relation,
                         "fresh_write_before_stale": fresh_write,
@@ -105,9 +103,7 @@ def test_no_stale_value_observed_is_not_reported_as_a_violation():
     run = valid_run()
     for case in run["cases"]:
         case["post_reset_generation"] = 1
-        case["value_after_stale_write"] = (
-            "fresh" if case["fresh_write_before_stale"] else "missing"
-        )
+        case["value_after_stale_write"] = "fresh" if case["fresh_write_before_stale"] else "missing"
 
     report = evaluate_context_transition_run(run)
 
@@ -128,13 +124,9 @@ def test_incomplete_matrix_is_indeterminate_not_green():
 
 def test_duplicate_matrix_key_is_indeterminate():
     run = valid_run()
-    run["cases"][-1]["server_identity_relation"] = run["cases"][0][
-        "server_identity_relation"
-    ]
+    run["cases"][-1]["server_identity_relation"] = run["cases"][0]["server_identity_relation"]
     run["cases"][-1]["cache_scope"] = run["cases"][0]["cache_scope"]
-    run["cases"][-1]["fresh_write_before_stale"] = run["cases"][0][
-        "fresh_write_before_stale"
-    ]
+    run["cases"][-1]["fresh_write_before_stale"] = run["cases"][0]["fresh_write_before_stale"]
 
     report = evaluate_context_transition_run(run)
 

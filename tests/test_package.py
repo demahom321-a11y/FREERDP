@@ -7,7 +7,5 @@ def test_package_exposes_valid_alpha_version() -> None:
 def test_context_transition_schema_is_included_in_the_package() -> None:
     from importlib.resources import files
 
-    schema = files("mcp_release_check.schemas").joinpath(
-        "context-transition-run.schema.json"
-    )
+    schema = files("mcp_release_check.schemas").joinpath("context-transition-run.schema.json")
     assert schema.is_file()
