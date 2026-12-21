@@ -100,6 +100,12 @@ The lab now includes a small reference model for in-flight result fencing. An op
 
 This builds on, rather than replaces, existing context-partitioning work in the Microsoft MCP caching tutorial and token-change handling in the TypeScript SDK. The module is not an OAuth validator, network proxy, distributed lock, rollback mechanism, or proof of a new vulnerability. See [Context Epoch Fence design, API and limits](docs/context-epoch-fence.md).
 
+## Experimental Python client adapter
+
+An optional `mcp-adapter` extra pins the official MCP Python SDK 2.4.0 and adds a process-local `ContextFencedMCPClient` for `tools/call` and `tools/list`. It disables the SDK response cache, retains one epoch lease across MRTR continuations, fences configured sampling/elicitation/roots callbacks, and blocks blind mutating or unknown retries. A bounded `list_tools_pages` helper validates cursor chains and duplicate tool names.
+
+This is a research integration against the SDK's provisional middleware API, not a production policy gateway or multi-worker fence. It does not validate OAuth credentials, prove a remote operation was rolled back, or guarantee that a server's catalog remained immutable across pages. See the [Python client adapter guide](docs/python-client-adapter.md) for the threat model, setup, and limits.
+
 ## Consumer profiles
 
 A consumer profile can identify required tools and provide concrete input examples:

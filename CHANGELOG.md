@@ -5,6 +5,8 @@
 - Added offline import of complete multi-page tools/list wire captures with request/response correlation, cursor-chain validation, duplicate-tool detection, bounded bundle loading, and per-page SHA-256 evidence.
 - Added an experimental Context Transition Assurance evidence verifier and a source-pinned TypeScript SDK reconnect/cache-generation probe with an eight-case matrix and two controls.
 - Added an experimental in-memory Context Epoch Fence reference model with monotonic binding epochs, ABA-resistant operation leases, atomic local cache/delivery commits, and adversarial unit tests.
+- Added the optional `mcp-adapter` extra pinned to official MCP Python SDK 2.4.0, domain-separated HMAC context fingerprints, and a fail-closed `ContextFencedMCPClient` for `tools/call` and `tools/list`.
+- Added a Streamable HTTP integration lane for stale in-flight response suppression, pre-dispatch fencing, MRTR callback transitions, cache bypass prevention, and blind mutating-retry suppression.
 
 Initial public prototype of MCP Release Check.
 

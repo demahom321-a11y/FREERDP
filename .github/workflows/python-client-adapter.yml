@@ -1,0 +1,85 @@
+name: Python MCP client context-fence adapter
+
+on:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - ".github/workflows/python-client-adapter.yml"
+      - "src/mcp_release_check/client_adapter.py"
+      - "src/mcp_release_check/fingerprints.py"
+      - "src/mcp_release_check/context_fence.py"
+      - "adapter-tests/test_client_adapter.py"
+      - "tests/test_fingerprints.py"
+      - "tests/test_context_fence.py"
+      - "docs/python-client-adapter.md"
+      - "pyproject.toml"
+  pull_request:
+    paths:
+      - ".github/workflows/python-client-adapter.yml"
+      - "src/mcp_release_check/client_adapter.py"
+      - "src/mcp_release_check/fingerprints.py"
+      - "src/mcp_release_check/context_fence.py"
+      - "adapter-tests/test_client_adapter.py"
+      - "tests/test_fingerprints.py"
+      - "tests/test_context_fence.py"
+      - "docs/python-client-adapter.md"
+      - "pyproject.toml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-client-adapter:
+    name: Python 3.12 with official MCP SDK 2.4.0
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install package, development tools and pinned SDK adapter extra
+        run: python -m pip install -e ".[dev,mcp-adapter]"
+
+      - name: Verify the exact MCP SDK version
+        run: |
+          python - <<'PY'
+          from importlib.metadata import version
+
+          actual = version("mcp")
+          expected = "2.4.0"
+          print(f"mcp SDK: {actual}")
+          if actual != expected:
+              raise SystemExit(f"Expected mcp=={expected}, got {actual}")
+          PY
+
+      - name: Ruff lint
+        run: ruff check .
+
+      - name: Ruff format check
+        run: ruff format --check .
+
+      - name: Run fence and real-client integration tests
+        run: >-
+          pytest -q
+          tests/test_context_fence.py
+          tests/test_fingerprints.py
+          adapter-tests/test_client_adapter.py
+          --junitxml="${{ runner.temp }}/python-client-adapter-tests.xml"
+
+      - name: Upload adapter test report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-client-adapter-${{ github.sha }}
+          path: ${{ runner.temp }}/python-client-adapter-tests.xml
+          if-no-files-found: warn
+          retention-days: 30
