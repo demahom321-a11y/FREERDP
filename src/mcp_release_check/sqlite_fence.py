@@ -13,8 +13,8 @@ import os
 import secrets
 import sqlite3
 import time
-from contextlib import closing
 from collections.abc import Callable
+from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, TypeVar
