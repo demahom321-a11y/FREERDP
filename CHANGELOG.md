@@ -9,6 +9,8 @@
 - Added an experimental SQLite-backed same-host multi-process Epoch authority and an opaque-reference delivery-intent queue with stale-epoch discard, ambiguous-dispatch suppression, and conservative stuck-dispatch reconciliation to `unknown`.
 - Added a Streamable HTTP integration lane for stale in-flight response suppression, atomically ordered request-dispatch permits, MRTR callback transitions, cache bypass prevention, and blind mutating-retry suppression.
 - Added an async ContextBoundDeliveryDispatcher with a renewable per-fence dispatch gate that blocks context transitions during awaited result sends and classifies lease-loss or ambiguous sends as unknown.
+- Expanded the project documentation with an explicit repository-provenance timeline, separate offline and network-capable component boundaries, experimental delivery guarantees, and clearer security and claim-integrity policies.
+- Updated contributor guidance, citation metadata, package description, and roadmap status to match the current alpha implementation without implying prior MCP development or production adoption.
 
 Initial public prototype of MCP Release Check.
 
