@@ -48,7 +48,9 @@ class ToolRetryBlockedError(RuntimeError):
 class ToolCatalogRefreshRequiredError(RuntimeError):
     """HEADER_MISMATCH requires a new catalog binding and a new operation lease."""
     def __init__(self, operation_id: str) -> None:
-        super().__init__(f"Refresh the catalog and establish a new context lease for {operation_id!r}.")
+        super().__init__(
+            f"Refresh the catalog and establish a new context lease for {operation_id!r}."
+        )
         self.operation_id = operation_id
         self.remote_outcome = "unknown"
         self.retry_performed = False
@@ -201,7 +203,9 @@ class ContextFencedMCPClient:
             if not self._matches_intent(active, message.params):
                 raise RuntimeError("Middleware changed the host-bound tool name or arguments.")
             if active.send_count and active.effect is not OperationEffect.READ_ONLY:
-                continuation = "inputResponses" in message.params or "requestState" in message.params
+                continuation = (
+                    "inputResponses" in message.params or "requestState" in message.params
+                )
                 if not (active.mrtr_permit and continuation):
                     raise ToolRetryBlockedError(active.lease.operation_id)
                 active.mrtr_permit = False
@@ -293,7 +297,11 @@ class ContextFencedMCPClient:
     ) -> Any:
         return await self._invoke(
             "tools/call", OperationEffect(effect),
-            lambda: self._client.call_tool(name, dict(arguments) if arguments is not None else None, **kwargs),
+            lambda: self._client.call_tool(
+                name,
+                dict(arguments) if arguments is not None else None,
+                **kwargs,
+            ),
             operation_id, tool_name=name, arguments=arguments,
         )
 
@@ -306,7 +314,11 @@ class ContextFencedMCPClient:
     async def list_tools_pages(
         self, *, operation_id: str | None = None, max_pages: int = 128, **kwargs: Any,
     ) -> tuple[Any, ...]:
-        if isinstance(max_pages, bool) or not isinstance(max_pages, int) or not 1 <= max_pages <= 128:
+        if (
+            isinstance(max_pages, bool)
+            or not isinstance(max_pages, int)
+            or not 1 <= max_pages <= 128
+        ):
             raise ValueError("max_pages must be an integer between 1 and 128")
 
         async def collect() -> tuple[Any, ...]:

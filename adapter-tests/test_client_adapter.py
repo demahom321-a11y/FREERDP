@@ -12,13 +12,20 @@ from mcp.client.streamable_http import streamable_http_client
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
 from mcp_types import (
-    ElicitRequest, ElicitRequestFormParams, ElicitResult, InputRequiredResult,
-    ListToolsResult, Tool,
+    ElicitRequest,
+    ElicitRequestFormParams,
+    ElicitResult,
+    InputRequiredResult,
+    ListToolsResult,
+    Tool,
 )
 
 from mcp_release_check.client_adapter import (
-    ContextFencedMCPClient, OperationEffect, StaleContextOperationError,
-    ToolRetryBlockedError, UnfencedMCPRequestError,
+    ContextFencedMCPClient,
+    OperationEffect,
+    StaleContextOperationError,
+    ToolRetryBlockedError,
+    UnfencedMCPRequestError,
 )
 from mcp_release_check.context_fence import ContextBinding, ContextEpochFence
 
@@ -33,8 +40,12 @@ def binding(auth: str = "a") -> ContextBinding:
 
 
 @asynccontextmanager
-async def connected(server: MCPServer, fence: ContextEpochFence, middleware: list[Any] | None = None,
-                    elicitation_callback: Any = None):
+async def connected(
+    server: MCPServer,
+    fence: ContextEpochFence,
+    middleware: list[Any] | None = None,
+    elicitation_callback: Any = None,
+):
     app = server.streamable_http_app(stateless_http=True, json_response=True)
     async with server.session_manager.run():
         async with httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app)) as http:
@@ -130,18 +141,25 @@ async def test_context_change_during_mrtr_callback_aborts_continuation():
     callback_entered, release_callback = anyio.Event(), anyio.Event()
     server_rounds = 0
     server = MCPServer("EpochFenceMRTR")
-    schema = {"type": "object", "properties": {"confirm": {"type": "boolean"}},
-              "required": ["confirm"]}
+    schema = {
+        "type": "object",
+        "properties": {"confirm": {"type": "boolean"}},
+        "required": ["confirm"],
+    }
 
     @server.tool()
     async def staged_action(ctx: Context) -> str | InputRequiredResult:
         nonlocal server_rounds
         server_rounds += 1
         if ctx.input_responses is None:
-            prompt = ElicitRequest(params=ElicitRequestFormParams(
-                message="Confirm?", requested_schema=schema
-            ))
-            return InputRequiredResult(input_requests={"confirm": prompt}, request_state="pending")
+            prompt = ElicitRequest(
+                params=ElicitRequestFormParams(
+                    message="Confirm?", requested_schema=schema
+                )
+            )
+            return InputRequiredResult(
+                input_requests={"confirm": prompt}, request_state="pending"
+            )
         return "completed"
 
     async def on_elicit(_context: Any, _params: Any) -> ElicitResult:
@@ -229,14 +247,18 @@ async def test_tools_list_pages_reject_cursor_loops_duplicate_tools_and_page_cap
         with pytest.raises(RuntimeError, match="repeated"):
             await client.list_tools_pages()
 
-        client._client.list_tools = AsyncMock(side_effect=[
-            ListToolsResult(tools=[Tool(name="lookup", description="", input_schema={"type": "object"})],
-                            next_cursor="cursor-2"),
-            ListToolsResult(tools=[Tool(name="lookup", description="", input_schema={"type": "object"})]),
-        ])
+        tool = Tool(name="lookup", description="", input_schema={"type": "object"})
+        client._client.list_tools = AsyncMock(
+            side_effect=[
+                ListToolsResult(tools=[tool], next_cursor="cursor-2"),
+                ListToolsResult(tools=[tool]),
+            ]
+        )
         with pytest.raises(RuntimeError, match="Duplicate tool"):
             await client.list_tools_pages()
 
-        client._client.list_tools = AsyncMock(return_value=ListToolsResult(tools=[], next_cursor="more"))
+        client._client.list_tools = AsyncMock(
+            return_value=ListToolsResult(tools=[], next_cursor="more")
+        )
         with pytest.raises(RuntimeError, match="page limit"):
             await client.list_tools_pages(max_pages=1)
