@@ -4,6 +4,7 @@ The SDK middleware is provisional. Its response cache is disabled because cache
 hits bypass middleware. This adapter guards one high-level tools/call operation
 across MRTR rounds and rejects unsupported SDK extension pipelines.
 """
+
 from __future__ import annotations
 
 import contextvars
@@ -38,6 +39,7 @@ class UnfencedMCPRequestError(RuntimeError):
 
 class ToolRetryBlockedError(RuntimeError):
     """The remote outcome may be unknown; reconcile before another mutating send."""
+
     def __init__(self, operation_id: str) -> None:
         super().__init__(f"Retry blocked for {operation_id!r}; reconcile the remote outcome.")
         self.operation_id = operation_id
@@ -47,6 +49,7 @@ class ToolRetryBlockedError(RuntimeError):
 
 class ToolCatalogRefreshRequiredError(RuntimeError):
     """HEADER_MISMATCH requires a new catalog binding and a new operation lease."""
+
     def __init__(self, operation_id: str) -> None:
         super().__init__(
             f"Refresh the catalog and establish a new context lease for {operation_id!r}."
@@ -58,8 +61,15 @@ class ToolCatalogRefreshRequiredError(RuntimeError):
 
 class StaleContextOperationError(RuntimeError):
     def __init__(
-        self, *, operation_id: str, method: str, phase: str, remote_outcome: str,
-        captured_epoch: int, current_epoch: int, changed_dimensions: tuple[str, ...],
+        self,
+        *,
+        operation_id: str,
+        method: str,
+        phase: str,
+        remote_outcome: str,
+        captured_epoch: int,
+        current_epoch: int,
+        changed_dimensions: tuple[str, ...],
     ) -> None:
         super().__init__(f"{operation_id!r} fenced at {phase}; remote outcome={remote_outcome}.")
         self.operation_id = operation_id
@@ -154,7 +164,10 @@ class ContextFencedMCPClient:
         try:
             body = json.dumps(
                 {"name": name, "arguments": dict(arguments)},
-                sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False,
+                sort_keys=True,
+                separators=(",", ":"),
+                ensure_ascii=False,
+                allow_nan=False,
             ).encode()
         except (TypeError, ValueError, UnicodeEncodeError) as exc:
             raise ValueError("Tool name and arguments must be finite JSON data.") from exc
@@ -180,9 +193,13 @@ class ContextFencedMCPClient:
         else:
             outcome = "stale_result_discarded"
         raise StaleContextOperationError(
-            operation_id=active.lease.operation_id, method=active.method, phase=phase,
-            remote_outcome=outcome, captured_epoch=verdict.captured_epoch,
-            current_epoch=verdict.current_epoch, changed_dimensions=verdict.stale_reasons,
+            operation_id=active.lease.operation_id,
+            method=active.method,
+            phase=phase,
+            remote_outcome=outcome,
+            captured_epoch=verdict.captured_epoch,
+            current_epoch=verdict.current_epoch,
+            changed_dimensions=verdict.stale_reasons,
         )
 
     def _publish(self, active: _Active, result: Any, phase: str) -> Any:
@@ -245,9 +262,12 @@ class ContextFencedMCPClient:
                 code=INVALID_REQUEST,
                 message="MCP context changed while resolving input; continuation cancelled.",
                 data={
-                    "reason": "stale_context_operation", "operationId": exc.operation_id,
-                    "phase": exc.phase, "remoteOutcome": exc.remote_outcome,
-                    "capturedEpoch": exc.captured_epoch, "currentEpoch": exc.current_epoch,
+                    "reason": "stale_context_operation",
+                    "operationId": exc.operation_id,
+                    "phase": exc.phase,
+                    "remoteOutcome": exc.remote_outcome,
+                    "capturedEpoch": exc.captured_epoch,
+                    "currentEpoch": exc.current_epoch,
                 },
             )
         return None
@@ -268,13 +288,19 @@ class ContextFencedMCPClient:
             )
             refused = self._stale_callback_error(active, after, "after_input_callback")
             return refused if refused is not None else published[0]
+
         guarded.__name__ = f"context_fenced_{name}"
         return guarded
 
     async def _invoke(
-        self, method: Literal["tools/call", "tools/list"], effect: OperationEffect,
-        call: Callable[[], Awaitable[T]], operation_id: str | None,
-        *, tool_name: str | None = None, arguments: Mapping[str, Any] | None = None,
+        self,
+        method: Literal["tools/call", "tools/list"],
+        effect: OperationEffect,
+        call: Callable[[], Awaitable[T]],
+        operation_id: str | None,
+        *,
+        tool_name: str | None = None,
+        arguments: Mapping[str, Any] | None = None,
     ) -> T:
         if not self._entered:
             raise RuntimeError("Use the adapter inside 'async with'.")
@@ -291,28 +317,41 @@ class ContextFencedMCPClient:
             self._fence.finish_operation(lease)
 
     async def call_tool(
-        self, name: str, arguments: Mapping[str, Any] | None = None, *,
+        self,
+        name: str,
+        arguments: Mapping[str, Any] | None = None,
+        *,
         effect: OperationEffect | str = OperationEffect.UNKNOWN,
-        operation_id: str | None = None, **kwargs: Any,
+        operation_id: str | None = None,
+        **kwargs: Any,
     ) -> Any:
         return await self._invoke(
-            "tools/call", OperationEffect(effect),
+            "tools/call",
+            OperationEffect(effect),
             lambda: self._client.call_tool(
                 name,
                 dict(arguments) if arguments is not None else None,
                 **kwargs,
             ),
-            operation_id, tool_name=name, arguments=arguments,
+            operation_id,
+            tool_name=name,
+            arguments=arguments,
         )
 
     async def list_tools(self, *, operation_id: str | None = None, **kwargs: Any) -> Any:
         return await self._invoke(
-            "tools/list", OperationEffect.READ_ONLY,
-            lambda: self._client.list_tools(**kwargs), operation_id,
+            "tools/list",
+            OperationEffect.READ_ONLY,
+            lambda: self._client.list_tools(**kwargs),
+            operation_id,
         )
 
     async def list_tools_pages(
-        self, *, operation_id: str | None = None, max_pages: int = 128, **kwargs: Any,
+        self,
+        *,
+        operation_id: str | None = None,
+        max_pages: int = 128,
+        **kwargs: Any,
     ) -> tuple[Any, ...]:
         if (
             isinstance(max_pages, bool)

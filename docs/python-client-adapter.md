@@ -24,17 +24,27 @@ from mcp_release_check.context_fence import ContextBinding, ContextEpochFence
 key = bytes.fromhex(os.environ["MCP_CONTEXT_HMAC_KEY"])
 binding = ContextBinding(
     authorization_context_fingerprint=context_fingerprint(
-        key, "authorization_context",
-        {"issuer": issuer, "subject": subject, "tenant": tenant,
-         "audience": audience, "effective_scopes": sorted(scopes),
-         "policy_revision": policy_revision},
+        key,
+        "authorization_context",
+        {
+            "issuer": issuer,
+            "subject": subject,
+            "tenant": tenant,
+            "audience": audience,
+            "effective_scopes": sorted(scopes),
+            "policy_revision": policy_revision,
+        },
     ),
     server_identity_fingerprint=context_fingerprint(
-        key, "server_identity", trusted_server_identity,
+        key,
+        "server_identity",
+        trusted_server_identity,
     ),
     protocol_revision=negotiated_protocol_version,
     tool_catalog_fingerprint=context_fingerprint(
-        key, "tool_catalog", canonical_tool_definitions,
+        key,
+        "tool_catalog",
+        canonical_tool_definitions,
     ),
 )
 fence = ContextEpochFence(binding)
@@ -52,7 +62,8 @@ raw_client = Client("http://127.0.0.1:8000/mcp", mode="2026-07-28")
 async with ContextFencedMCPClient(raw_client, fence) as client:
     tools = await client.list_tools()
     result = await client.call_tool(
-        "read_record", {"record_id": "r-17"},
+        "read_record",
+        {"record_id": "r-17"},
         effect=OperationEffect.READ_ONLY,
     )
 ```

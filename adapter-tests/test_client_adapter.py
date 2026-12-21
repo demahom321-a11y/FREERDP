@@ -51,8 +51,11 @@ async def connected(
         async with httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app)) as http:
             transport = streamable_http_client("http://mcp.test/mcp", http_client=http)
             raw = Client(
-                transport, mode="2026-07-28", middleware=middleware,
-                elicitation_callback=elicitation_callback, validate_tool_results=False,
+                transport,
+                mode="2026-07-28",
+                middleware=middleware,
+                elicitation_callback=elicitation_callback,
+                validate_tool_results=False,
             )
             async with ContextFencedMCPClient(raw, fence) as client:
                 yield client, raw
@@ -76,6 +79,7 @@ async def test_streamable_http_discards_an_inflight_mutating_result_after_contex
     errors: list[BaseException] = []
     results: list[Any] = []
     async with connected(server, fence) as (client, _raw):
+
         async def invoke() -> None:
             try:
                 results.append(await client.call_tool("mutate", effect=OperationEffect.MUTATING))
@@ -117,6 +121,7 @@ async def test_transition_while_middleware_waits_prevents_transport_dispatch():
     fence = ContextEpochFence(binding())
     errors: list[BaseException] = []
     async with connected(server, fence, middleware=[pause]) as (client, _raw):
+
         async def invoke() -> None:
             try:
                 await client.call_tool("mutate", effect=OperationEffect.MUTATING)
@@ -153,13 +158,9 @@ async def test_context_change_during_mrtr_callback_aborts_continuation():
         server_rounds += 1
         if ctx.input_responses is None:
             prompt = ElicitRequest(
-                params=ElicitRequestFormParams(
-                    message="Confirm?", requested_schema=schema
-                )
+                params=ElicitRequestFormParams(message="Confirm?", requested_schema=schema)
             )
-            return InputRequiredResult(
-                input_requests={"confirm": prompt}, request_state="pending"
-            )
+            return InputRequiredResult(input_requests={"confirm": prompt}, request_state="pending")
         return "completed"
 
     async def on_elicit(_context: Any, _params: Any) -> ElicitResult:
@@ -170,6 +171,7 @@ async def test_context_change_during_mrtr_callback_aborts_continuation():
     fence = ContextEpochFence(binding())
     errors: list[BaseException] = []
     async with connected(server, fence, elicitation_callback=on_elicit) as (client, _raw):
+
         async def invoke() -> None:
             try:
                 await client.call_tool("staged_action", effect=OperationEffect.MUTATING)
@@ -240,10 +242,12 @@ async def test_tools_list_pages_reject_cursor_loops_duplicate_tools_and_page_cap
     server = MCPServer("EpochFencePages")
     fence = ContextEpochFence(binding())
     async with connected(server, fence) as (client, _raw):
-        client._client.list_tools = AsyncMock(side_effect=[
-            ListToolsResult(tools=[], next_cursor="cursor-1"),
-            ListToolsResult(tools=[], next_cursor="cursor-1"),
-        ])
+        client._client.list_tools = AsyncMock(
+            side_effect=[
+                ListToolsResult(tools=[], next_cursor="cursor-1"),
+                ListToolsResult(tools=[], next_cursor="cursor-1"),
+            ]
+        )
         with pytest.raises(RuntimeError, match="repeated"):
             await client.list_tools_pages()
 
