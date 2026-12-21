@@ -14,6 +14,7 @@ from mcp_release_check.sqlite_fence import (
     SQLiteContextEpochFence,
 )
 
+
 def binding(auth: str = "a", server: str = "b", catalog: str = "c") -> ContextBinding:
     return ContextBinding(
         authorization_context_fingerprint=auth * 64,
