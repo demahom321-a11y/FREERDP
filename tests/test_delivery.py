@@ -15,6 +15,7 @@ from mcp_release_check.sqlite_fence import (
 )
 
 
+
 def binding(auth: str = "a", server: str = "b", catalog: str = "c") -> ContextBinding:
     return ContextBinding(
         authorization_context_fingerprint=auth * 64,
@@ -22,6 +23,7 @@ def binding(auth: str = "a", server: str = "b", catalog: str = "c") -> ContextBi
         protocol_revision="2026-07-28",
         tool_catalog_fingerprint=catalog * 64,
     )
+
 
 def enqueue_one(fence: SQLiteContextEpochFence, *, operation_id: str = "op-1"):
     lease = fence.begin_operation(operation_id)
@@ -33,6 +35,7 @@ def enqueue_one(fence: SQLiteContextEpochFence, *, operation_id: str = "op-1"):
     assert verdict.allowed and delivery_id is not None
     assert fence.finish_operation(lease)
     return delivery_id
+
 
 def test_active_dispatch_gate_blocks_epoch_transition_until_writer_finishes(tmp_path: Path):
     database = tmp_path / "gate.sqlite3"
@@ -55,6 +58,7 @@ def test_active_dispatch_gate_blocks_epoch_transition_until_writer_finishes(tmp_
     transition = fence.transition(binding(server="d"))
     assert transition.current_epoch == 2
 
+
 def test_expired_dispatch_gate_becomes_unknown_before_context_transition(tmp_path: Path):
     fence = SQLiteContextEpochFence(
         tmp_path / "expired.sqlite3",
@@ -75,6 +79,7 @@ def test_expired_dispatch_gate_becomes_unknown_before_context_transition(tmp_pat
     assert fence.unknown_delivery_count == 1
     assert fence.claim_delivery("worker-recovery") is None
     assert fence.finish_delivery(intent, outcome="sent") is False
+
 
 def test_dispatcher_holds_gate_during_send_and_renews_it(tmp_path: Path):
     async def scenario():
@@ -132,6 +137,7 @@ def test_dispatcher_holds_gate_during_send_and_renews_it(tmp_path: Path):
     asyncio.run(scenario())
 
 
+
 def test_dispatcher_marks_sender_failure_unknown_and_never_replays(tmp_path: Path):
     async def scenario():
         fence = SQLiteContextEpochFence(tmp_path / "send-failure.sqlite3", binding())
@@ -163,6 +169,7 @@ def test_dispatcher_marks_sender_failure_unknown_and_never_replays(tmp_path: Pat
         assert fence.transition(binding(server="d")).current_epoch == 2
 
     asyncio.run(scenario())
+
 
 
 def test_context_switch_during_payload_resolution_discards_before_send(tmp_path: Path):
@@ -199,6 +206,7 @@ def test_context_switch_during_payload_resolution_discards_before_send(tmp_path:
         assert fence.delivery_status(delivery_id) == "discarded"
 
     asyncio.run(scenario())
+
 
 
 def test_dispatch_claim_cannot_be_replaced_by_a_different_fence_key(tmp_path: Path):
