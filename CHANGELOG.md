@@ -8,6 +8,7 @@
 - Added the optional `mcp-adapter` extra pinned to official MCP Python SDK 2.4.0, domain-separated HMAC context fingerprints, and a fail-closed `ContextFencedMCPClient` for `tools/call` and `tools/list`.
 - Added an experimental SQLite-backed same-host multi-process Epoch authority and an opaque-reference delivery-intent queue with stale-epoch discard, ambiguous-dispatch suppression, and conservative stuck-dispatch reconciliation to `unknown`.
 - Added a Streamable HTTP integration lane for stale in-flight response suppression, atomically ordered request-dispatch permits, MRTR callback transitions, cache bypass prevention, and blind mutating-retry suppression.
+- Added an async ContextBoundDeliveryDispatcher with a renewable per-fence dispatch gate that blocks context transitions during awaited result sends and classifies lease-loss or ambiguous sends as unknown.
 
 Initial public prototype of MCP Release Check.
 

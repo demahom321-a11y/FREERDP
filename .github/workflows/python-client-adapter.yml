@@ -9,6 +9,8 @@ on:
       - "src/mcp_release_check/fingerprints.py"
       - "src/mcp_release_check/context_fence.py"
       - "src/mcp_release_check/sqlite_fence.py"
+      - "src/mcp_release_check/delivery.py"
+      - "tests/test_delivery.py"
       - "docs/sqlite-context-fence.md"
       - "adapter-tests/test_client_adapter.py"
       - "tests/test_fingerprints.py"
@@ -23,6 +25,8 @@ on:
       - "src/mcp_release_check/fingerprints.py"
       - "src/mcp_release_check/context_fence.py"
       - "src/mcp_release_check/sqlite_fence.py"
+      - "src/mcp_release_check/delivery.py"
+      - "tests/test_delivery.py"
       - "docs/sqlite-context-fence.md"
       - "adapter-tests/test_client_adapter.py"
       - "tests/test_fingerprints.py"
@@ -77,6 +81,7 @@ jobs:
           pytest -q
           tests/test_context_fence.py
           tests/test_sqlite_fence.py
+          tests/test_delivery.py
           tests/test_fingerprints.py
           adapter-tests/test_client_adapter.py
           --junitxml="${{ runner.temp }}/python-client-adapter-tests.xml"

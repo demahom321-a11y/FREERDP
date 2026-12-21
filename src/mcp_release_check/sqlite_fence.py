@@ -50,6 +50,18 @@ class DeliveryIntent:
     claim_token: str
 
 
+class ActiveDeliveryGateError(RuntimeError):
+    """A session-bound send is active; a context transition must wait for settlement."""
+
+    def __init__(self, delivery_id: str, expires_at: float) -> None:
+        super().__init__(
+            f"Context transition blocked by active delivery {delivery_id!r}; "
+            f"retry after the send settles (lease expires at {expires_at:.3f})."
+        )
+        self.delivery_id = delivery_id
+        self.expires_at = expires_at
+
+
 class SQLiteContextEpochFence(ContextEpochFence):
     """Persistent Epoch authority shared by processes on one host.
 
@@ -65,7 +77,7 @@ class SQLiteContextEpochFence(ContextEpochFence):
     rows win during process restart; reauthentication must call transition().
     """
 
-    _SCHEMA_VERSION = 1
+    _SCHEMA_VERSION = 2
 
     def __init__(
         self,
@@ -75,6 +87,7 @@ class SQLiteContextEpochFence(ContextEpochFence):
         fence_key: str = "default",
         busy_timeout_seconds: float = 10.0,
         claim_ttl_seconds: float = 60.0,
+        dispatch_lease_seconds: float = 30.0,
     ) -> None:
         if not isinstance(fence_key, str) or not fence_key.strip() or len(fence_key) > 512:
             raise ValueError("fence_key must be a non-empty string of at most 512 characters")
@@ -82,6 +95,8 @@ class SQLiteContextEpochFence(ContextEpochFence):
             raise ValueError("busy_timeout_seconds must be positive and finite")
         if not math.isfinite(claim_ttl_seconds) or claim_ttl_seconds <= 0:
             raise ValueError("claim_ttl_seconds must be positive and finite")
+        if not math.isfinite(dispatch_lease_seconds) or dispatch_lease_seconds <= 0:
+            raise ValueError("dispatch_lease_seconds must be positive and finite")
 
         raw_path = os.fspath(database)
         if raw_path == ":memory:" or raw_path.startswith("file::memory:"):
@@ -90,6 +105,7 @@ class SQLiteContextEpochFence(ContextEpochFence):
         self._fence_key = fence_key
         self._busy_timeout_seconds = busy_timeout_seconds
         self._claim_ttl_seconds = claim_ttl_seconds
+        self._dispatch_lease_seconds = dispatch_lease_seconds
         self._initialize(initial_binding)
 
     @staticmethod
@@ -195,6 +211,17 @@ class SQLiteContextEpochFence(ContextEpochFence):
 
                 CREATE INDEX IF NOT EXISTS mcp_fence_delivery_queue
                     ON mcp_fence_deliveries(fence_key, status, created_at);
+
+                CREATE TABLE IF NOT EXISTS mcp_fence_dispatch_gates (
+                    fence_key TEXT PRIMARY KEY,
+                    delivery_id TEXT NOT NULL,
+                    worker_id TEXT NOT NULL,
+                    claim_token TEXT NOT NULL,
+                    expires_at REAL NOT NULL,
+                    updated_at REAL NOT NULL,
+                    FOREIGN KEY (fence_key) REFERENCES mcp_fence_state(fence_key),
+                    FOREIGN KEY (delivery_id) REFERENCES mcp_fence_deliveries(delivery_id)
+                );
                 """
             )
             connection.execute(f"PRAGMA user_version = {self._SCHEMA_VERSION}")
@@ -227,6 +254,10 @@ class SQLiteContextEpochFence(ContextEpochFence):
         if row is None:
             raise RuntimeError("SQLite fence state disappeared")
         return row
+
+    @property
+    def dispatch_lease_seconds(self) -> float:
+        return self._dispatch_lease_seconds
 
     @property
     def epoch(self) -> int:
@@ -290,6 +321,63 @@ class SQLiteContextEpochFence(ContextEpochFence):
             ).fetchone()
             return int(row["count"])
 
+    def _expire_dispatch_gate(
+        self,
+        connection: sqlite3.Connection,
+        *,
+        now: float,
+    ) -> bool:
+        """Retire an expired dispatch lease as unknown; never make it replayable."""
+        gate = connection.execute(
+            """
+            SELECT delivery_id, worker_id, claim_token, expires_at
+            FROM mcp_fence_dispatch_gates
+            WHERE fence_key = ?
+            """,
+            (self._fence_key,),
+        ).fetchone()
+        if gate is None or float(gate["expires_at"]) > now:
+            return False
+        connection.execute(
+            """
+            UPDATE mcp_fence_deliveries
+            SET status = 'unknown', updated_at = ?
+            WHERE delivery_id = ? AND fence_key = ? AND status = 'dispatching'
+              AND worker_id = ? AND claim_token = ?
+            """,
+            (
+                now,
+                gate["delivery_id"],
+                self._fence_key,
+                gate["worker_id"],
+                gate["claim_token"],
+            ),
+        )
+        connection.execute(
+            """
+            DELETE FROM mcp_fence_dispatch_gates
+            WHERE fence_key = ? AND delivery_id = ? AND claim_token = ?
+            """,
+            (self._fence_key, gate["delivery_id"], gate["claim_token"]),
+        )
+        return True
+
+    def _active_dispatch_gate(
+        self,
+        connection: sqlite3.Connection,
+        *,
+        now: float,
+    ) -> sqlite3.Row | None:
+        self._expire_dispatch_gate(connection, now=now)
+        return connection.execute(
+            """
+            SELECT delivery_id, worker_id, claim_token, expires_at
+            FROM mcp_fence_dispatch_gates
+            WHERE fence_key = ?
+            """,
+            (self._fence_key,),
+        ).fetchone()
+
     def transition(self, new_binding: ContextBinding) -> ContextTransition:
         with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
@@ -299,6 +387,14 @@ class SQLiteContextEpochFence(ContextEpochFence):
             changed = old_binding.changed_dimensions(new_binding)
             current_epoch = old_epoch
             if changed:
+                now = time.time()
+                gate = self._active_dispatch_gate(connection, now=now)
+                if gate is not None:
+                    connection.rollback()
+                    raise ActiveDeliveryGateError(
+                        str(gate["delivery_id"]),
+                        float(gate["expires_at"]),
+                    )
                 current_epoch += 1
                 connection.execute(
                     """
@@ -550,6 +646,10 @@ class SQLiteContextEpochFence(ContextEpochFence):
         claim_token = secrets.token_hex(16)
         with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
+            gate = self._active_dispatch_gate(connection, now=now)
+            if gate is not None:
+                connection.commit()
+                return None
             connection.execute(
                 """
                 UPDATE mcp_fence_deliveries
@@ -723,13 +823,38 @@ class SQLiteContextEpochFence(ContextEpochFence):
                     tuple(reasons),
                 )
 
+            gate = self._active_dispatch_gate(connection, now=time.time())
+            if gate is not None:
+                connection.rollback()
+                raise ActiveDeliveryGateError(
+                    str(gate["delivery_id"]),
+                    float(gate["expires_at"]),
+                )
+
+            now = time.time()
+            expires_at = now + self._dispatch_lease_seconds
+            connection.execute(
+                """
+                INSERT INTO mcp_fence_dispatch_gates
+                    (fence_key, delivery_id, worker_id, claim_token, expires_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    self._fence_key,
+                    intent.delivery_id,
+                    intent.worker_id,
+                    intent.claim_token,
+                    expires_at,
+                    now,
+                ),
+            )
             connection.execute(
                 """
                 UPDATE mcp_fence_deliveries
                 SET status = 'dispatching', claim_expires_at = NULL, updated_at = ?
                 WHERE delivery_id = ? AND status = 'claimed' AND claim_token = ?
                 """,
-                (time.time(), intent.delivery_id, intent.claim_token),
+                (now, intent.delivery_id, intent.claim_token),
             )
             connection.commit()
             return FenceVerdict(
@@ -749,6 +874,24 @@ class SQLiteContextEpochFence(ContextEpochFence):
             return False
         with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
+            gate = connection.execute(
+                """
+                SELECT expires_at FROM mcp_fence_dispatch_gates
+                WHERE fence_key = ? AND delivery_id = ?
+                  AND worker_id = ? AND claim_token = ?
+                """,
+                (
+                    self._fence_key,
+                    intent.delivery_id,
+                    intent.worker_id,
+                    intent.claim_token,
+                ),
+            ).fetchone()
+            now = time.time()
+            if gate is None or float(gate["expires_at"]) <= now:
+                self._expire_dispatch_gate(connection, now=now)
+                connection.commit()
+                return False
             cursor = connection.execute(
                 """
                 UPDATE mcp_fence_deliveries
@@ -759,7 +902,7 @@ class SQLiteContextEpochFence(ContextEpochFence):
                 """,
                 (
                     outcome,
-                    time.time(),
+                    now,
                     intent.delivery_id,
                     self._fence_key,
                     intent.worker_id,
@@ -768,6 +911,101 @@ class SQLiteContextEpochFence(ContextEpochFence):
                     intent.lease_id,
                     intent.epoch,
                     intent.fence_id,
+                ),
+            )
+            if cursor.rowcount == 1:
+                connection.execute(
+                    """
+                    DELETE FROM mcp_fence_dispatch_gates
+                    WHERE fence_key = ? AND delivery_id = ?
+                      AND worker_id = ? AND claim_token = ?
+                    """,
+                    (
+                        self._fence_key,
+                        intent.delivery_id,
+                        intent.worker_id,
+                        intent.claim_token,
+                    ),
+                )
+            connection.commit()
+            return cursor.rowcount == 1
+
+    def renew_delivery_dispatch(
+        self,
+        intent: DeliveryIntent,
+        *,
+        lease_seconds: float | None = None,
+    ) -> bool:
+        """Extend an active gate while the host's awaited send is still in progress."""
+        duration = self._dispatch_lease_seconds if lease_seconds is None else lease_seconds
+        if (
+            isinstance(duration, bool)
+            or not isinstance(duration, int | float)
+            or not math.isfinite(duration)
+            or duration <= 0
+        ):
+            raise ValueError("lease_seconds must be a positive finite number")
+        if intent.fence_key != self._fence_key:
+            return False
+        now = time.time()
+        with closing(self._connect()) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            gate = connection.execute(
+                """
+                SELECT expires_at FROM mcp_fence_dispatch_gates
+                WHERE fence_key = ? AND delivery_id = ?
+                  AND worker_id = ? AND claim_token = ?
+                """,
+                (
+                    self._fence_key,
+                    intent.delivery_id,
+                    intent.worker_id,
+                    intent.claim_token,
+                ),
+            ).fetchone()
+            if gate is None or float(gate["expires_at"]) <= now:
+                self._expire_dispatch_gate(connection, now=now)
+                connection.commit()
+                return False
+            connection.execute(
+                """
+                UPDATE mcp_fence_dispatch_gates
+                SET expires_at = ?, updated_at = ?
+                WHERE fence_key = ? AND delivery_id = ?
+                  AND worker_id = ? AND claim_token = ?
+                """,
+                (
+                    now + duration,
+                    now,
+                    self._fence_key,
+                    intent.delivery_id,
+                    intent.worker_id,
+                    intent.claim_token,
+                ),
+            )
+            connection.commit()
+            return True
+
+    def abandon_delivery_claim(self, intent: DeliveryIntent) -> bool:
+        """Release a pre-dispatch claim when payload resolution fails before any send."""
+        if intent.fence_key != self._fence_key:
+            return False
+        with closing(self._connect()) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            cursor = connection.execute(
+                """
+                UPDATE mcp_fence_deliveries
+                SET status = 'pending', worker_id = NULL, claim_token = NULL,
+                    claim_expires_at = NULL, updated_at = ?
+                WHERE fence_key = ? AND delivery_id = ? AND status = 'claimed'
+                  AND worker_id = ? AND claim_token = ?
+                """,
+                (
+                    time.time(),
+                    self._fence_key,
+                    intent.delivery_id,
+                    intent.worker_id,
+                    intent.claim_token,
                 ),
             )
             connection.commit()
@@ -792,16 +1030,60 @@ class SQLiteContextEpochFence(ContextEpochFence):
         cutoff = time.time() - older_than_seconds
         with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
+            now = time.time()
+            stale_gates = connection.execute(
+                """
+                SELECT gate.delivery_id, gate.worker_id, gate.claim_token
+                FROM mcp_fence_dispatch_gates AS gate
+                JOIN mcp_fence_deliveries AS delivery
+                  ON delivery.delivery_id = gate.delivery_id
+                WHERE gate.fence_key = ?
+                  AND (
+                      gate.expires_at <= ?
+                      OR delivery.updated_at <= ?
+                  )
+                """,
+                (self._fence_key, now, cutoff),
+            ).fetchall()
+            for gate in stale_gates:
+                connection.execute(
+                    """
+                    UPDATE mcp_fence_deliveries
+                    SET status = 'unknown', updated_at = ?
+                    WHERE delivery_id = ? AND fence_key = ? AND status = 'dispatching'
+                      AND worker_id = ? AND claim_token = ?
+                    """,
+                    (
+                        now,
+                        gate["delivery_id"],
+                        self._fence_key,
+                        gate["worker_id"],
+                        gate["claim_token"],
+                    ),
+                )
+                connection.execute(
+                    """
+                    DELETE FROM mcp_fence_dispatch_gates
+                    WHERE fence_key = ? AND delivery_id = ? AND claim_token = ?
+                    """,
+                    (self._fence_key, gate["delivery_id"], gate["claim_token"]),
+                )
+
             cursor = connection.execute(
                 """
                 UPDATE mcp_fence_deliveries
                 SET status = 'unknown', updated_at = ?
                 WHERE fence_key = ? AND status = 'dispatching' AND updated_at <= ?
+                  AND NOT EXISTS (
+                      SELECT 1 FROM mcp_fence_dispatch_gates AS gate
+                      WHERE gate.fence_key = mcp_fence_deliveries.fence_key
+                        AND gate.delivery_id = mcp_fence_deliveries.delivery_id
+                  )
                 """,
-                (time.time(), self._fence_key, cutoff),
+                (now, self._fence_key, cutoff),
             )
             connection.commit()
-            return cursor.rowcount
+            return len(stale_gates) + cursor.rowcount
 
     def delivery_status(self, delivery_id: str) -> str | None:
         with closing(self._connect()) as connection:

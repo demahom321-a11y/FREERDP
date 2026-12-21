@@ -9,7 +9,10 @@ from pathlib import Path
 import pytest
 
 from mcp_release_check.context_fence import FenceDecision
-from mcp_release_check.sqlite_fence import SQLiteContextEpochFence
+from mcp_release_check.sqlite_fence import (
+    ActiveDeliveryGateError,
+    SQLiteContextEpochFence,
+)
 
 
 def binding(
@@ -232,9 +235,11 @@ def test_current_delivery_has_an_atomic_dispatch_decision(tmp_path: Path):
     dispatch = fence.begin_delivery(intent)
     assert dispatch.decision is FenceDecision.ALLOW
 
-    # The dispatch decision is serialized before this later transition.
-    fence.transition(binding(server="f"))
+    # A context switch waits until the delivery has settled.
+    with pytest.raises(ActiveDeliveryGateError):
+        fence.transition(binding(server="f"))
     assert fence.finish_delivery(intent, outcome="sent")
+    assert fence.transition(binding(server="f")).current_epoch == 2
     assert fence.delivery_status(delivery_id) == "sent"
 
 
