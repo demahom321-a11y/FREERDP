@@ -32,7 +32,8 @@ MCP Release Check is an early Alpha. This roadmap is an engineering plan, not a 
 This lane is experimental and does not change the existing snapshot comparator's release verdict. Coordinator-level cache observations are not automatically classified as cross-principal disclosure.
 - [x] Add an in-memory Context Epoch Fence reference model for authorization, server, protocol, and tool-catalog transitions; test ABA, stale cache/delivery release, and atomic local commit.
 - [x] Add a durable same-host multi-process SQLite fence authority and opaque-reference delivery-intent queue.
-- [ ] Integrate the durable delivery-intent queue into a real host invocation dispatcher with a final recipient-side epoch gate.
+- [x] Add an experimental `ContextBoundDeliveryDispatcher` that consumes the durable queue, renews a per-fence gate during awaited sends, blocks concurrent context transitions, and classifies ambiguous sends as `unknown`.
+- [ ] Integrate the dispatcher into a concrete host framework and enforce invocation ID plus epoch at the final recipient/mailbox result-exposure boundary.
 - [ ] Add a multi-host fence authority backed by a service with documented linearizable transactions.
 - [x] Add a pinned Python SDK client adapter and local Streamable HTTP integration tests for pre-dispatch and in-flight response fencing.
 - [ ] Validate the provisional SDK middleware integration against independent SDK releases and a real authorization provider.
