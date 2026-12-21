@@ -162,7 +162,7 @@ The project has a passing controlled Inspector E2E test and a pinned mcpward 1.3
 
 ## Project history
 
-The repository's earlier life was a separate, small RDP-oriented workflow and engineering effort under the FREERDP identity. That work provides the retained technical starting point and Git provenance, but it did not implement MCP Release Check. On 2026-12-20, the repository was intentionally redirected into this research-led MCP compatibility and context-transition project. The repository creation date and older commits must not be read as the start date of the current project or as evidence of prior MCP releases, findings, users, or adoption. The full timeline and claim boundaries are recorded in [docs/project-history.md](docs/project-history.md).
+The repository's earlier life was a separate, small RDP-oriented workflow and engineering effort under the FREERDP identity. That earlier work had a comparable hands-on, systems-oriented engineering focus, which provides continuity in the repository's practical approach to building and validating software. Its RDP implementation and problem domain were distinct, and it did not provide MCP functionality or form the code base for the current MCP components. On 2026-12-20, the repository was intentionally redirected into this research-led MCP compatibility and context-transition project. The repository creation date and older commits must not be read as the start date of the current project or as evidence of prior MCP releases, findings, users, or adoption. The full timeline and claim boundaries are recorded in [docs/project-history.md](docs/project-history.md).
 
 ## License
 
