@@ -62,7 +62,11 @@ class ContextBinding:
                 self.authorization_context_fingerprint,
                 other.authorization_context_fingerprint,
             ),
-            ("server_identity", self.server_identity_fingerprint, other.server_identity_fingerprint),
+            (
+                "server_identity",
+                self.server_identity_fingerprint,
+                other.server_identity_fingerprint,
+            ),
             ("protocol_revision", self.protocol_revision, other.protocol_revision),
             ("tool_catalog", self.tool_catalog_fingerprint, other.tool_catalog_fingerprint),
         )

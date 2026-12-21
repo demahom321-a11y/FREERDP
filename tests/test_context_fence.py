@@ -170,7 +170,7 @@ def test_stale_lease_never_runs_the_cache_or_delivery_callback():
 
     for boundary in ("cache_write", "result_delivery"):
         verdict, result = fence.commit_if_current(
-            lease, boundary=boundary, commit=lambda: commits.append(boundary)
+            lease, boundary=boundary, commit=lambda boundary=boundary: commits.append(boundary)
         )
         assert verdict.decision is FenceDecision.DROP_STALE
         assert result is None
