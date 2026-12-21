@@ -32,9 +32,10 @@ class FenceDecision(StrEnum):
 class ContextBinding:
     """Non-secret identifiers for the security-relevant execution context.
 
-    Each fingerprint is a lowercase SHA-256 digest computed by trusted
-    authentication, server-discovery, and catalog-validation middleware.
-    Raw tokens, claims, tenant names, and server URLs are deliberately absent.
+    Each fingerprint is a 64-character lowercase hexadecimal encoding of a
+    host-keyed HMAC-SHA-256 value computed by trusted authentication,
+    server-discovery, and catalog-validation middleware. Raw tokens, claims,
+    tenant names, and server URLs are deliberately absent.
     """
 
     authorization_context_fingerprint: str

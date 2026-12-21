@@ -41,7 +41,7 @@ ContextBinding(
 The host supplies fingerprints; this module does not parse credentials or server metadata. Recommended construction:
 
 - Build the authorization context from trusted middleware, not request arguments or model output. Include issuer, subject, tenant, audience, effective scopes/roles, credential identity, policy revision, and any revocation or authorization generation that changes effective access.
-- Use a host-secret HMAC-SHA-256 over a canonical, domain-separated representation for identity-bearing values. A bare hash of predictable claims can be vulnerable to dictionary guessing. Never use an access token itself as a fingerprint, and never persist raw tokens or raw claims in this evidence path.
+- Use a host-secret HMAC-SHA-256 over a canonical, domain-separated representation for all binding dimensions. Bare hashes of predictable identity claims can be vulnerable to dictionary guessing. Never use an access token itself as a fingerprint, and never persist raw tokens or raw claims in this evidence path.
 - Derive the server identity fingerprint from a trusted connection/endpoint identity. A server-declared name/version alone is self-asserted and is not an authenticated identity.
 - Derive the catalog fingerprint from a canonical digest of the tool definitions actually bound to the client. A changed tool schema or tool set must create a new binding.
 - Keep the negotiated protocol revision as an explicit string, not an inferred default.

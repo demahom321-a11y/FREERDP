@@ -143,7 +143,7 @@ def test_duplicate_pending_operation_ids_are_rejected():
 
 
 def test_invalid_fingerprint_is_rejected_without_storing_raw_context():
-    with pytest.raises(ValueError, match="SHA-256"):
+    with pytest.raises(ValueError, match="fingerprint"):
         ContextBinding(
             authorization_context_fingerprint="Bearer secret-token",
             server_identity_fingerprint="s" * 64,
@@ -170,7 +170,9 @@ def test_stale_lease_never_runs_the_cache_or_delivery_callback():
 
     for boundary in ("cache_write", "result_delivery"):
         verdict, result = fence.commit_if_current(
-            lease, boundary=boundary, commit=lambda boundary=boundary: commits.append(boundary)
+            lease,
+            boundary=boundary,
+            commit=lambda boundary=boundary: commits.append(boundary),
         )
         assert verdict.decision is FenceDecision.DROP_STALE
         assert result is None
