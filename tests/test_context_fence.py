@@ -241,11 +241,9 @@ def test_commit_callback_must_be_synchronous():
     with pytest.raises(TypeError, match="synchronous and local"):
         fence.commit_if_current(lease, boundary="cache_write", commit=commit)
 
-
 def test_invalid_release_boundary_is_rejected():
     fence = ContextEpochFence(binding())
     lease = fence.begin_operation("boundary")
 
     with pytest.raises(ValueError, match="unsupported release boundary"):
         fence.authorize_release(lease, boundary="send_token")
-
