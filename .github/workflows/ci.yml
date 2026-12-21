@@ -105,7 +105,7 @@ jobs:
       MCPRC_SOURCE_COMMIT: be37b5cdb5842d3ba256162956489f1fdc06ab3a
       MCPRC_WORKSPACE_ROOT: ${{ github.workspace }}
       MCPRC_UPSTREAM_ROOT: ${{ github.workspace }}/vendor/typescript-sdk
-      MCPRC_EVIDENCE_OUT: ${{ runner.temp }}/context-transition-run.json
+      MCPRC_EVIDENCE_OUT: ${{ github.workspace }}/.context-transition-evidence/context-transition-run.json
       MCPRC_SDK_SOURCE_PATH: vendor/typescript-sdk/packages/client/src/client/responseCache.ts
       MCPRC_HARNESS_PATH: experiments/context-transition-lab/ts-sdk-response-cache.test.ts
 
