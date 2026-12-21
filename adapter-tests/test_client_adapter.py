@@ -11,6 +11,7 @@ from mcp import Client, ConnectionClosedError, MCPError
 from mcp.client.streamable_http import streamable_http_client
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
+from mcp.server.transport_security import TransportSecuritySettings
 from mcp_types import (
     ElicitRequest,
     ElicitRequestFormParams,
@@ -46,7 +47,11 @@ async def connected(
     middleware: list[Any] | None = None,
     elicitation_callback: Any = None,
 ):
-    app = server.streamable_http_app(stateless_http=True, json_response=True)
+    app = server.streamable_http_app(
+        stateless_http=True,
+        json_response=True,
+        transport_security=TransportSecuritySettings(allowed_hosts=["mcp.test"]),
+    )
     async with server.session_manager.run():
         async with httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app)) as http:
             transport = streamable_http_client("http://mcp.test/mcp", http_client=http)
