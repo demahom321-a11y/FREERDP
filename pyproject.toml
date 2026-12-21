@@ -5,12 +5,12 @@ build-backend = "hatchling.build"
 [project]
 name = "mcp-release-check"
 version = "0.1.0"
-description = "Evidence-aware compatibility checks for MCP server releases."
+description = "Evidence-aware MCP release compatibility and experimental context-transition assurance."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { file = "LICENSE" }
 authors = [{ name = "Mohamed Ouaroud" }]
-keywords = ["mcp", "model-context-protocol", "compatibility", "json-schema", "release-engineering"]
+keywords = ["mcp", "model-context-protocol", "compatibility", "json-schema", "release-engineering", "context-transitions", "security-research"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Environment :: Console",
