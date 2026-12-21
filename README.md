@@ -94,6 +94,12 @@ Exit codes: 0 = NO_VIOLATION_OBSERVED, 1 = OBSERVED_VIOLATION, 2 = INDETERMINATE
 
 This experiment does not by itself establish cross-principal disclosure, a production exploit, or prevalence across MCP clients. It is deliberately separate from the existing snapshot comparison verdict. See [the lab protocol and limitations](experiments/context-transition-lab/README.md).
 
+## Experimental Context Epoch Fence
+
+The lab now includes a small reference model for in-flight result fencing. An operation lease binds one request to fingerprints of the authorization context, server identity, protocol revision, and tool catalog. Any change advances a monotonic epoch, so an old result cannot be written to the cache or enqueued for delivery under the new context. The model explicitly rejects A → B → A revival and makes the final local commit atomic with the transition inside one process.
+
+This builds on, rather than replaces, existing context-partitioning work in the Microsoft MCP caching tutorial and token-change handling in the TypeScript SDK. The module is not an OAuth validator, network proxy, distributed lock, rollback mechanism, or proof of a new vulnerability. See [Context Epoch Fence design, API and limits](docs/context-epoch-fence.md).
+
 ## Consumer profiles
 
 A consumer profile can identify required tools and provide concrete input examples:
