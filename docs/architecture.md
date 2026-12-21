@@ -3,7 +3,7 @@
 
 ## Product boundary
 
-MCP Release Check is a local, offline, evidence-aware comparator for saved MCP tool-catalog snapshots. Its Inspector importer consumes two already-saved JSON files. Neither the comparison engine nor importer connects to servers, launches commands, executes tools, or claims runtime compatibility from declarations alone.
+The release-comparison and saved-capture import pipeline is local, offline, and evidence-aware. It consumes saved MCP tool-catalog snapshots and Inspector JSON files; it does not connect to servers, launch commands, or execute tools. Separate experimental research lanes exercise pinned SDK behavior and provide optional client/context-fencing integrations. Those lanes have different trust boundaries and are not part of the ordinary offline comparator.
 
 ## Data flow
 
@@ -149,3 +149,44 @@ The fence is a separate integration-layer reference module. Trusted middleware c
                allow / discard
 
 The in-memory reference model demonstrates ABA resistance and serializes the check with the synchronous local commit callback. It is not a transport adapter: request-dispatch preflight does not make a later network send atomic with a context transition. Multi-worker deployments require a shared durable epoch/fence authority. A stale mutating operation must become outcome-unknown and be reconciled; the fence does not retry or undo remote effects. See [Context Epoch Fence](context-epoch-fence.md).
+
+
+## Experimental client and context-transition lanes
+
+The research components are intentionally separate from the snapshot verdict pipeline:
+
+    Pinned SDK source + controlled harness
+                    |
+        Local transition scenario matrix
+                    |
+       Hashed evidence bundle + controls
+                    |
+         Offline evidence verifier
+
+    Trusted host context middleware
+                    |
+       ContextBinding / HMAC fingerprints
+                    |
+       ContextEpochFence (in-memory)
+                    |
+       SQLiteContextEpochFence (same host)
+                    |
+       ContextFencedMCPClient / host dispatcher
+                    |
+          context-bound result release
+
+The optional Python adapter wraps the official Python SDK pinned to `mcp==2.4.0`. It guards high-level `tools/call` and `tools/list` operations and configured MRTR callbacks. It disables the SDK response cache because cache hits bypass middleware. The middleware API is provisional, and unsupported extension paths are rejected. The adapter is not a complete MCP-method guard or an authorization provider.
+
+The in-memory Context Epoch Fence is process-local. The optional SQLite authority persists epochs, leases, delivery intents, and active dispatch gates across cooperating processes on one host using a reliable local filesystem. It is not a multi-host consensus service.
+
+### Delivery dispatch and its boundary
+
+`ContextBoundDeliveryDispatcher` is a host-side consumer for the SQLite opaque-reference queue. It resolves a reference through a host-controlled protected result store, acquires a per-fence dispatch gate, and keeps that gate alive with a heartbeat while awaiting the host's send callback. A context transition during an active send fails fast with `ActiveDeliveryGateError`; it is not silently allowed to overtake the send. After a successful awaited send, the dispatcher settles the intent as `sent`. A timeout, cancellation, lost gate, or ambiguous send is settled as `unknown` and is never automatically replayed.
+
+The send callback must await the real transport write and must not detach a background write. The host must handle a blocked context transition explicitly and must not activate a new identity until the prior send has settled or its gate has expired and been reconciled. This serializes cooperating host workers through the shared SQLite authority; it does not make the socket write part of the SQLite transaction.
+
+The dispatcher passes the invocation ID and epoch to the host send callback. A host-framework-specific recipient mailbox must still enforce that identity at the final point where a result is exposed. That recipient-side integration is a separate roadmap item. None of these primitives rolls back remote effects or proves that a server did not execute an operation.
+
+## Evidence and deployment boundaries
+
+The default comparator remains offline. The optional SDK adapter is network-capable because it uses the host-configured MCP client. The TypeScript SDK lab remains a local pinned-source experiment. SQLite support is same-host only. No local test result should be promoted into a production authorization or cross-tenant security claim without an independently reproduced end-to-end test.
