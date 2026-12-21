@@ -96,7 +96,7 @@ def test_reconnect_stale_write_is_reported_with_narrow_scope():
         "MCTE-TS-001",
         "MCTE-TS-002",
     }
-    assert any("not by itself proof" in item for item in report["limitations"])
+    assert any("does not establish" in item for item in report["limitations"])
 
 
 def test_no_stale_value_observed_is_not_reported_as_a_violation():
@@ -153,7 +153,7 @@ def test_bundle_rejects_unexpected_fields_including_raw_secrets(tmp_path):
 
 
 def test_source_artifact_hashes_can_be_recomputed_from_a_local_root(tmp_path):
-    source = tmp_path / "vendor" / "typescript-sdk" / "packages" / "client" / "src"
+    source = tmp_path / "vendor" / "typescript-sdk" / "packages" / "client" / "src" / "client"
     source.mkdir(parents=True)
     source_file = source / "responseCache.ts"
     source_file.write_text("export const fixture = true;\n", encoding="utf-8")
