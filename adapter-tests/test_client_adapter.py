@@ -310,7 +310,7 @@ async def test_streamable_http_adapter_uses_a_shared_sqlite_epoch_authority(tmp_
                 binding(),
                 fence_key="conversation-opaque-id",
             )
-            other_worker.transition(binding("g"))
+            other_worker.transition(binding("d"))
             release.set()
 
     assert calls == 1
