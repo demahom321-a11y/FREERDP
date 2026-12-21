@@ -252,14 +252,17 @@ def test_expired_pre_dispatch_claim_can_be_reclaimed_but_old_claim_cannot_dispat
     first = fence.claim_delivery("worker-old")
     assert first is not None
     time.sleep(0.03)
-    second = fence.claim_delivery("worker-new")
+    recovery_worker = SQLiteContextEpochFence(
+        tmp_path / "fence.sqlite3", binding(), claim_ttl_seconds=1.0
+    )
+    second = recovery_worker.claim_delivery("worker-new")
     assert second is not None
     assert second.claim_token != first.claim_token
 
     assert fence.begin_delivery(first).decision is FenceDecision.UNKNOWN_OPERATION
-    assert fence.begin_delivery(second).decision is FenceDecision.ALLOW
-    assert fence.finish_delivery(second, outcome="unknown")
-    assert fence.delivery_status(delivery_id) == "unknown"
+    assert recovery_worker.begin_delivery(second).decision is FenceDecision.ALLOW
+    assert recovery_worker.finish_delivery(second, outcome="unknown")
+    assert recovery_worker.delivery_status(delivery_id) == "unknown"
 
 
 def test_delivery_queue_rejects_duplicate_invocation_and_stores_only_reference(tmp_path: Path):
