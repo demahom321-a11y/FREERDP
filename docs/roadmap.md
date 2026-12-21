@@ -30,6 +30,7 @@ MCP Release Check is an early Alpha. This roadmap is an engineering plan, not a 
 - [ ] Compare results with official SDK regression coverage and upstream maintainer feedback before claiming a general security issue.
 
 This lane is experimental and does not change the existing snapshot comparator's release verdict. Coordinator-level cache observations are not automatically classified as cross-principal disclosure.
+The pinned SDK coordinator probe runs as a required CI job alongside the Python matrix and Inspector end-to-end checks.
 
 ## 0.2: make the evidence reproducible
 
