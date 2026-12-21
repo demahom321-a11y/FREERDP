@@ -4,6 +4,7 @@ This is a durable authority for processes sharing one local SQLite database.
 It is not a distributed consensus system and must not be used over a network
 filesystem or as a multi-host fencing service.
 """
+
 from __future__ import annotations
 
 import inspect
@@ -422,7 +423,7 @@ class SQLiteContextEpochFence(ContextEpochFence):
         self,
         lease: OperationLease,
         *,
-        boundary: Literal["cache_write", "result_delivery"],
+        boundary: Literal["request_dispatch", "cache_write", "result_delivery"],
         commit: Callable[[], T],
     ) -> tuple[FenceVerdict, T | None]:
         self._validate_boundary(boundary)
@@ -595,8 +596,11 @@ class SQLiteContextEpochFence(ContextEpochFence):
         """Linearize dispatch authorization; a prior transition makes the intent stale."""
         if intent.fence_key != self._fence_key:
             return FenceVerdict(
-                FenceDecision.UNKNOWN_OPERATION, "result_delivery",
-                intent.operation_id, intent.epoch, self.epoch,
+                FenceDecision.UNKNOWN_OPERATION,
+                "result_delivery",
+                intent.operation_id,
+                intent.epoch,
+                self.epoch,
                 ("delivery_belongs_to_another_fence",),
             )
         with closing(self._connect()) as connection:
@@ -615,8 +619,11 @@ class SQLiteContextEpochFence(ContextEpochFence):
             if row is None:
                 connection.rollback()
                 return FenceVerdict(
-                    FenceDecision.UNKNOWN_OPERATION, "result_delivery",
-                    intent.operation_id, intent.epoch, current_epoch,
+                    FenceDecision.UNKNOWN_OPERATION,
+                    "result_delivery",
+                    intent.operation_id,
+                    intent.epoch,
+                    current_epoch,
                     ("delivery_unknown",),
                 )
             if (
@@ -636,8 +643,11 @@ class SQLiteContextEpochFence(ContextEpochFence):
                 )
                 connection.commit()
                 return FenceVerdict(
-                    FenceDecision.UNKNOWN_OPERATION, "result_delivery",
-                    intent.operation_id, intent.epoch, current_epoch,
+                    FenceDecision.UNKNOWN_OPERATION,
+                    "result_delivery",
+                    intent.operation_id,
+                    intent.epoch,
+                    current_epoch,
                     ("delivery_claim_expired",),
                 )
             if (
@@ -651,8 +661,11 @@ class SQLiteContextEpochFence(ContextEpochFence):
             ):
                 connection.rollback()
                 return FenceVerdict(
-                    FenceDecision.UNKNOWN_OPERATION, "result_delivery",
-                    intent.operation_id, intent.epoch, current_epoch,
+                    FenceDecision.UNKNOWN_OPERATION,
+                    "result_delivery",
+                    intent.operation_id,
+                    intent.epoch,
+                    current_epoch,
                     ("delivery_claim_lost_or_mismatched",),
                 )
 
@@ -676,8 +689,12 @@ class SQLiteContextEpochFence(ContextEpochFence):
                 )
                 connection.commit()
                 return FenceVerdict(
-                    FenceDecision.DROP_STALE, "result_delivery",
-                    intent.operation_id, intent.epoch, current_epoch, tuple(reasons),
+                    FenceDecision.DROP_STALE,
+                    "result_delivery",
+                    intent.operation_id,
+                    intent.epoch,
+                    current_epoch,
+                    tuple(reasons),
                 )
 
             connection.execute(
@@ -690,8 +707,12 @@ class SQLiteContextEpochFence(ContextEpochFence):
             )
             connection.commit()
             return FenceVerdict(
-                FenceDecision.ALLOW, "result_delivery",
-                intent.operation_id, intent.epoch, current_epoch, (),
+                FenceDecision.ALLOW,
+                "result_delivery",
+                intent.operation_id,
+                intent.epoch,
+                current_epoch,
+                (),
             )
 
     def finish_delivery(self, intent: DeliveryIntent, *, outcome: DeliveryOutcome) -> bool:

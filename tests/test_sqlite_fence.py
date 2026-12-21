@@ -131,7 +131,7 @@ def test_sqlite_commit_and_transition_are_linearized_across_instances(tmp_path: 
 
     def run_commit():
         commit_result.append(
-            first.commit_if_current(lease, boundary="result_delivery", commit=commit)
+            first.commit_if_current(lease, boundary="request_dispatch", commit=commit)
         )
 
     def run_transition():
@@ -231,9 +231,7 @@ def test_current_delivery_has_an_atomic_dispatch_decision(tmp_path: Path):
 
 
 def test_expired_pre_dispatch_claim_can_be_reclaimed_but_old_claim_cannot_dispatch(tmp_path: Path):
-    fence = SQLiteContextEpochFence(
-        tmp_path / "fence.sqlite3", binding(), claim_ttl_seconds=0.01
-    )
+    fence = SQLiteContextEpochFence(tmp_path / "fence.sqlite3", binding(), claim_ttl_seconds=0.01)
     lease = fence.begin_operation("operation-3")
     _, delivery_id = fence.enqueue_delivery(
         lease,

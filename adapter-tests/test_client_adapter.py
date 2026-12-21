@@ -296,9 +296,7 @@ async def test_streamable_http_adapter_uses_a_shared_sqlite_epoch_authority(tmp_
 
         async def invoke() -> None:
             try:
-                results.append(
-                    await client.call_tool("mutate", effect=OperationEffect.MUTATING)
-                )
+                results.append(await client.call_tool("mutate", effect=OperationEffect.MUTATING))
             except BaseException as exc:
                 errors.append(exc)
 

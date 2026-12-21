@@ -168,7 +168,7 @@ def test_stale_lease_never_runs_the_cache_or_delivery_callback():
     fence.transition(binding(authorization="b"))
     commits = []
 
-    for boundary in ("cache_write", "result_delivery"):
+    for boundary in ("request_dispatch", "cache_write", "result_delivery"):
         verdict, result = fence.commit_if_current(
             lease,
             boundary=boundary,
@@ -203,7 +203,7 @@ def test_commit_callback_is_linearized_before_a_concurrent_context_transition():
     result_holder = []
     commit_thread = threading.Thread(
         target=lambda: result_holder.append(
-            fence.commit_if_current(lease, boundary="result_delivery", commit=commit)
+            fence.commit_if_current(lease, boundary="request_dispatch", commit=commit)
         )
     )
     commit_thread.start()

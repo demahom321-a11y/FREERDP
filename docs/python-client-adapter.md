@@ -68,7 +68,7 @@ async with ContextFencedMCPClient(raw_client, fence) as client:
     )
 ```
 
-Every operation obtains one lease and checks it before transport dispatch, after the response, and immediately before the high-level method returns. A single lease covers all automatic MRTR continuation rounds. The wrapped SDK cache is forcibly disabled because a cache hit bypasses middleware. SDK extensions are rejected until their inner middleware and result resolvers can be covered by the same assurance boundary.
+Every operation obtains one lease and atomically records request-dispatch permission against the current epoch before transport dispatch. It checks the epoch again after the response and immediately before the high-level method returns. A transition that commits before the dispatch permit blocks the request; a transition after the permit is ordered after that request's authorization. A single lease covers all automatic MRTR continuation rounds. The wrapped SDK cache is forcibly disabled because a cache hit bypasses middleware. SDK extensions are rejected until their inner middleware and result resolvers can be covered by the same assurance boundary.
 
 ## Mutating tools and ambiguous failures
 

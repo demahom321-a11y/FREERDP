@@ -214,8 +214,7 @@ class ContextFencedMCPClient:
         if message.is_notification or message.method not in self._PROTECTED:
             return await call_next(message)
         active = self._active_for(message.method)
-        verdict = self._fence.authorize_release(active.lease, boundary="request_dispatch")
-        self._raise_stale(active, verdict, "before_dispatch")
+        continuation = False
         if message.method == "tools/call":
             if not self._matches_intent(active, message.params):
                 raise RuntimeError("Middleware changed the host-bound tool name or arguments.")
@@ -225,10 +224,21 @@ class ContextFencedMCPClient:
                 )
                 if not (active.mrtr_permit and continuation):
                     raise ToolRetryBlockedError(active.lease.operation_id)
-                active.mrtr_permit = False
-            active.send_count += 1
-        active.preflight_count += 1
-        active.dispatched = True
+
+        def record_dispatch_permit() -> None:
+            active.preflight_count += 1
+            active.dispatched = True
+            if message.method == "tools/call":
+                active.send_count += 1
+                if continuation:
+                    active.mrtr_permit = False
+
+        verdict, _ = self._fence.commit_if_current(
+            active.lease,
+            boundary="request_dispatch",
+            commit=record_dispatch_permit,
+        )
+        self._raise_stale(active, verdict, "before_dispatch")
         try:
             result = await call_next(message)
         except Exception as exc:

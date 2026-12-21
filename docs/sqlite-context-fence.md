@@ -14,7 +14,7 @@ It does not store bearer tokens, raw authorization claims, tool results, prompts
 
 ## Storage and concurrency model
 
-The implementation uses SQLite WAL mode, FULL synchronous durability, foreign keys, a busy timeout, and BEGIN IMMEDIATE for state changes. A transaction serializes begin-operation, context transition, result commit, queue insertion, claim, and dispatch authorization across processes that open the same local database file.
+The implementation uses SQLite WAL mode, FULL synchronous durability, foreign keys, a busy timeout, and BEGIN IMMEDIATE for state changes. A transaction serializes begin-operation, context transition, request-dispatch permits, result commit, queue insertion, claim, and dispatch authorization across processes that open the same local database file.
 
 Use one opaque fence key per security context or client conversation. Prefer an HMAC-derived identifier, not a raw tenant name, account ID, session cookie, or URL. All workers for the same fence must use the same database file, fence key, and host-held fingerprint key.
 
@@ -81,7 +81,7 @@ Use outcome="unknown" when the worker cannot determine whether the send reached 
 
 ### The exact delivery guarantee
 
-enqueue_delivery atomically checks the operation lease and inserts an intent. claim_delivery discards intents whose fence or epoch is already stale. begin_delivery re-checks the current epoch and atomically changes a valid claim to dispatching. The commit of begin_delivery is the dispatch-authorization linearization point: any later context transition is ordered after that authorization.
+enqueue_delivery atomically checks the operation lease and inserts an intent. claim_delivery discards intents whose fence or epoch is already stale. begin_delivery re-checks the current epoch and atomically changes a valid claim to dispatching. The commit of begin_delivery is the delivery-dispatch authorization linearization point: any later context transition is ordered after that authorization. Likewise, the adapter's request-dispatch permit is serialized against context transitions before it calls the transport.
 
 This does not make an external socket write atomic with a database transaction. A context transition can occur after begin_delivery commits but before the worker writes bytes. For strict session-bound delivery, the final recipient or per-conversation dispatcher must also enforce the epoch carried by the intent, and context transitions plus outgoing writes must be serialized through that same dispatcher. The database queue alone cannot retract bytes already handed to a transport.
 

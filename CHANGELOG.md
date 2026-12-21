@@ -7,7 +7,7 @@
 - Added an experimental in-memory Context Epoch Fence reference model with monotonic binding epochs, ABA-resistant operation leases, atomic local cache/delivery commits, and adversarial unit tests.
 - Added the optional `mcp-adapter` extra pinned to official MCP Python SDK 2.4.0, domain-separated HMAC context fingerprints, and a fail-closed `ContextFencedMCPClient` for `tools/call` and `tools/list`.
 - Added an experimental SQLite-backed same-host multi-process Epoch authority and an opaque-reference delivery-intent queue with stale-epoch discard and ambiguous-dispatch suppression.
-- Added a Streamable HTTP integration lane for stale in-flight response suppression, pre-dispatch fencing, MRTR callback transitions, cache bypass prevention, and blind mutating-retry suppression.
+- Added a Streamable HTTP integration lane for stale in-flight response suppression, atomically ordered request-dispatch permits, MRTR callback transitions, cache bypass prevention, and blind mutating-retry suppression.
 
 Initial public prototype of MCP Release Check.
 

@@ -223,14 +223,17 @@ class ContextEpochFence:
         self,
         lease: OperationLease,
         *,
-        boundary: Literal["cache_write", "result_delivery"],
+        boundary: Literal["request_dispatch", "cache_write", "result_delivery"],
         commit: Callable[[], T],
     ) -> tuple[FenceVerdict, T | None]:
         """Atomically check and perform one fast local commit under the fence lock.
 
-        Use this for the actual cache write or context-bound delivery enqueue.
-        If the lease is stale, commit is never called. Awaitable callbacks are
-        rejected because holding this lock across await would block transitions.
+        Use this for a short request-dispatch authorization, cache write, or
+        context-bound delivery enqueue. For request dispatch, the callback must
+        only record a local permit; perform network I/O after this method returns.
+        A later context transition is ordered after that permit. If the lease is
+        stale, commit is never called. Awaitable callbacks are rejected because
+        holding this lock across await would block transitions.
         """
         self._validate_boundary(boundary)
         with self._lock:
