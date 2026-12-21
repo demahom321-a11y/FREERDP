@@ -80,6 +80,20 @@ The importer records source-file SHA-256 digests, client/server context, collect
 
 The importer does not execute Inspector, start a server or make network requests. Live collection is an explicit operator-run MCP Inspector CLI operation. For complete pagination, `import-tools-list-pages` verifies a locally saved JSON-RPC request/response chain and retains per-page hashes. See [the full capture guide](docs/inspector-import.md).
 
+## Experimental context-transition assurance
+
+MCP Release Check now includes an experimental evidence verifier for client-side context transitions. The first adapter probes the official TypeScript SDK's response-cache coordinator across reconnect boundaries. It covers the two cache scopes, same versus changed server identity, and whether a fresh post-reset value is overwritten by a stale pre-reset write. Two controls check normal invalidation and a fresh write.
+
+The current pinned probe targets @modelcontextprotocol/client 2.6.0 at commit be37b5cdb5842d3ba256162956489f1fdc06ab3a, in response to [upstream issue #3075](https://github.com/modelcontextprotocol/typescript-sdk/issues/3075). The test runs against the SDK's internal cache coordinator and an in-memory store. It is not yet a full Streamable HTTP or application-authorization test.
+
+Verify an emitted local evidence bundle:
+
+    mcp-release-check verify-context-transition context-transition-run.json --source-root . --format json --output context-transition-verdict.json
+
+Exit codes: 0 = NO_VIOLATION_OBSERVED, 1 = OBSERVED_VIOLATION, 2 = INDETERMINATE or invalid input. Supplying --source-root recomputes the SDK-source and harness hashes. Without it, hashes remain declared provenance only.
+
+This experiment does not by itself establish cross-principal disclosure, a production exploit, or prevalence across MCP clients. It is deliberately separate from the existing snapshot comparison verdict. See [the lab protocol and limitations](experiments/context-transition-lab/README.md).
+
 ## Consumer profiles
 
 A consumer profile can identify required tools and provide concrete input examples:

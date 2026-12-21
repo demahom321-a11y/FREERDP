@@ -15,6 +15,13 @@ from mcp_release_check.capture import (
 from mcp_release_check.engine import compare_snapshots
 from mcp_release_check.loader import load_consumer_profile, load_snapshot
 from mcp_release_check.reporting import render_json, render_sarif, render_text
+from mcp_release_check.transitions import (
+    evaluate_context_transition_run,
+    load_context_transition_run,
+    render_context_transition_json,
+    render_context_transition_text,
+)
+
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -140,6 +147,21 @@ def _parser() -> argparse.ArgumentParser:
     pages_importer.add_argument("--output", type=Path, required=True)
     pages_importer.add_argument("--force", action="store_true")
 
+    transition = subparsers.add_parser(
+        "verify-context-transition",
+        help="verify a saved SDK context-transition evidence bundle",
+    )
+    transition.add_argument("bundle", type=Path, help="saved context-transition run JSON")
+    transition.add_argument(
+        "--source-root",
+        type=Path,
+        help="optional root used to recompute the SDK-source and harness SHA-256 values",
+    )
+    transition.add_argument(
+        "--format", choices=("text", "json"), default="text", help="report format"
+    )
+    transition.add_argument("--output", type=Path, help="write the report to this file")
+
     return parser
 
 
@@ -217,6 +239,25 @@ def main(argv: list[str] | None = None) -> int:
             return _import_inspector(args)
         if args.command == "import-tools-list-pages":
             return _import_tools_list_pages(args)
+
+        if args.command == "verify-context-transition":
+            bundle = load_context_transition_run(args.bundle)
+            report = evaluate_context_transition_run(bundle, source_root=args.source_root)
+            output = (
+                render_context_transition_json(report)
+                if args.format == "json"
+                else render_context_transition_text(report)
+            )
+            if args.output:
+                args.output.parent.mkdir(parents=True, exist_ok=True)
+                args.output.write_text(output + "\n", encoding="utf-8")
+            else:
+                print(output)
+            return {
+                "NO_VIOLATION_OBSERVED": 0,
+                "OBSERVED_VIOLATION": 1,
+                "INDETERMINATE": 2,
+            }[report["status"]]
 
         baseline = load_snapshot(args.baseline)
         candidate = load_snapshot(args.candidate)

@@ -1,0 +1,224 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/demahom321-a11y/mcp-tool-contract/blob/main/src/mcp_release_check/schemas/context-transition-run.schema.json",
+  "title": "MCP Release Check Context Transition Run",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "schema_version",
+    "scenario",
+    "capture_method",
+    "adapter",
+    "source_artifacts",
+    "cases",
+    "controls",
+    "limitations"
+  ],
+  "properties": {
+    "format": {
+      "const": "mcp-release-check.context-transition-run"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "scenario": {
+      "const": "reconnect-stale-write"
+    },
+    "capture_method": {
+      "const": "internal-coordinator-test"
+    },
+    "adapter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "package",
+        "version",
+        "repository",
+        "source_commit"
+      ],
+      "properties": {
+        "package": {
+          "const": "@modelcontextprotocol/client"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?$"
+        },
+        "repository": {
+          "const": "https://github.com/modelcontextprotocol/typescript-sdk"
+        },
+        "source_commit": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        }
+      }
+    },
+    "source_artifacts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sdk_source",
+        "harness"
+      ],
+      "properties": {
+        "sdk_source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        },
+        "harness": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        }
+      }
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "case_id",
+          "cache_scope",
+          "server_identity_relation",
+          "fresh_write_before_stale",
+          "pre_reset_generation",
+          "post_reset_generation",
+          "fresh_write_visible_before_stale",
+          "value_after_stale_write"
+        ],
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "pattern": "^(private|public)/(same|different)/(fresh|none)$",
+            "maxLength": 80
+          },
+          "cache_scope": {
+            "enum": [
+              "private",
+              "public"
+            ]
+          },
+          "server_identity_relation": {
+            "enum": [
+              "same",
+              "different"
+            ]
+          },
+          "fresh_write_before_stale": {
+            "type": "boolean"
+          },
+          "pre_reset_generation": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "post_reset_generation": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "fresh_write_visible_before_stale": {
+            "type": "boolean"
+          },
+          "value_after_stale_write": {
+            "enum": [
+              "stale",
+              "fresh",
+              "missing"
+            ]
+          }
+        }
+      }
+    },
+    "controls": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fresh_write",
+        "invalidation"
+      ],
+      "properties": {
+        "fresh_write": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "generation",
+            "value_visible"
+          ],
+          "properties": {
+            "generation": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "value_visible": {
+              "type": "boolean"
+            }
+          }
+        },
+        "invalidation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "generation_before",
+            "generation_after",
+            "stale_value_visible"
+          ],
+          "properties": {
+            "generation_before": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "generation_after": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "stale_value_visible": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      }
+    }
+  }
+}

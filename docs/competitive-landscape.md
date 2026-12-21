@@ -76,3 +76,12 @@ On 2026-12-20, the GitHub Actions Inspector E2E job ran MCP Release Check and mc
 With matching protocol/client/transport/auth context, MCP Release Check reported the known input regression as BREAKING. With a different authorization fingerprint, it returned INDETERMINATE and retained the observed schema regression as a warning. mcpward 1.3.0 emitted its auth-context warning and continued the surface diff, reporting the schema change as a failure. The harness asserts the respective rule IDs and statuses.
 
 This establishes the hypothesized verdict-policy distinction for one controlled case only. The fixture is not a public server, and the run does not measure performance, broad accuracy, false-positive rates, or overall product superiority. Re-run the harness and inspect the uploaded evidence artifact before using this result in external product claims.
+
+## Context-transition assurance: a narrow evidence gap
+
+The official TypeScript SDK implements client response caching, including server-identity and principal partitions. This project does not reimplement that cache. The TypeScript SDK also has an open coordinator-level report, [issue #3075](https://github.com/modelcontextprotocol/typescript-sdk/issues/3075), describing pre-reset generation tokens being accepted after resetForReconnect(). The issue author reports an eight-case matrix and explicitly limits the evidence to the cache-coordinator boundary rather than a full transport reconnect.
+
+MCP Release Check's experimental lab pins the official TypeScript SDK source at commit be37b5cdb5842d3ba256162956489f1fdc06ab3a (client package 2.6.0), re-runs the matrix, adds explicit positive/negative controls, hashes the source and harness, and validates the emitted evidence offline. This is an independent reproducibility and evidence-packaging exercise, not a claim of novelty over the upstream issue and not a vulnerability-prevalence study.
+
+The residual gap under investigation is broader than that one cache race: whether clients, caches, tool catalogs, and server authorization remain coherent across effective authorization-context changes and connection transitions. The official conformance suite remains the authority for normative protocol tests; the lab targets stateful client behavior and transition schedules that a single request/response conformance vector does not necessarily cover.
+

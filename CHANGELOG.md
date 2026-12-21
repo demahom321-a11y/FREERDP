@@ -3,6 +3,7 @@
 ## 0.1.0 - 2026-12-20 (unreleased alpha)
 
 - Added offline import of complete multi-page tools/list wire captures with request/response correlation, cursor-chain validation, duplicate-tool detection, bounded bundle loading, and per-page SHA-256 evidence.
+- Added an experimental Context Transition Assurance evidence verifier and a source-pinned TypeScript SDK reconnect/cache-generation probe with an eight-case matrix and two controls.
 
 Initial public prototype of MCP Release Check.
 

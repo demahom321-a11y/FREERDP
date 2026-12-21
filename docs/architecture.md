@@ -97,3 +97,27 @@ These requests are advisory collection instructions, not automated actions. The 
 - JSON Schema Draft 2020-12 is validated through the established jsonschema library.
 - External schema references are rejected; local JSON Pointer and anchor references must resolve.
 - No subprocesses, tool execution, sockets or automatic network lookups are part of the analyzer or Inspector importer. The separate Inspector CLI collection step is operator-run and outside this process.
+
+## Experimental context-transition evidence
+
+The optional context-transition lane is separate from the snapshot comparison pipeline:
+
+    Pinned SDK source + external regression harness
+                    |
+          Local in-memory scenario matrix
+                    |
+       Source/harness hashes + observations
+                    |
+      Bounded context-transition JSON bundle
+                    |
+        Offline schema/provenance verifier
+                    |
+       OBSERVED_VIOLATION / NO_VIOLATION_OBSERVED
+                    / INDETERMINATE
+
+The first scenario tests whether a response-cache write captured before resetForReconnect() can still be accepted after reset. The matrix varies cache scope, server identity continuity, and whether a fresh value has already been written. A fresh-write control and an explicit-invalidation control are mandatory; missing matrix cases or failed controls produce INDETERMINATE, never a green result.
+
+The verifier recomputes source hashes only when --source-root is supplied. Otherwise it records that hashes were declared but not recomputed. The run schema rejects undeclared fields and does not permit access tokens, raw authorization claims, or request payloads.
+
+This experiment deliberately tests an internal SDK coordinator. It does not connect to a production server, implement a cache, prove an application-level authorization failure, or infer that a stale cache value was exposed to another principal. A full transport and application-authorization reproduction remains a roadmap item.
+
