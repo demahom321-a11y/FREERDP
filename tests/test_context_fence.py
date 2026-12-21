@@ -146,7 +146,7 @@ def test_invalid_fingerprint_is_rejected_without_storing_raw_context():
     with pytest.raises(ValueError, match="fingerprint"):
         ContextBinding(
             authorization_context_fingerprint="Bearer secret-token",
-            server_identity_fingerprint="s" * 64,
+            server_identity_fingerprint="b" * 64,
             protocol_revision="2026-07-28",
             tool_catalog_fingerprint="c" * 64,
         )
@@ -156,7 +156,7 @@ def test_empty_protocol_revision_is_rejected():
     with pytest.raises(ValueError, match="protocol_revision"):
         ContextBinding(
             authorization_context_fingerprint="a" * 64,
-            server_identity_fingerprint="s" * 64,
+            server_identity_fingerprint="b" * 64,
             protocol_revision=" ",
             tool_catalog_fingerprint="c" * 64,
         )
