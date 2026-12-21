@@ -52,6 +52,22 @@ fence = ContextEpochFence(binding)
 
 The HMAC key must contain at least 256 bits and be held by the trusted host. Never pass access tokens or model-provided claims to the helper. The helper does not validate the source claims; it only creates a stable, domain-separated fingerprint. Rotate the key through a deliberate context transition.
 
+## Choose the epoch authority
+
+The adapter accepts either the simple in-memory `ContextEpochFence` or the durable `SQLiteContextEpochFence` backend. The in-memory backend is process-local. For multiple workers on one host, use one local SQLite file, one opaque fence key per invocation/security context, and the same host-held HMAC key:
+
+```python
+from mcp_release_check.sqlite_fence import SQLiteContextEpochFence
+
+fence = SQLiteContextEpochFence(
+    "/var/lib/my-agent/mcp-context.sqlite3",
+    trusted_binding,
+    fence_key=opaque_hmac_of_conversation,
+)
+```
+
+SQLite WAL supports multiple processes sharing a local filesystem with reliable locking. Do not place this database on NFS/SMB, share it between hosts, or describe it as a multi-region authority. See [SQLite authority and delivery queue](sqlite-context-fence.md).
+
 ## Wrap the official client
 
 ```python
@@ -97,14 +113,16 @@ The dedicated workflow installs the pinned SDK and runs the adapter against a lo
 - direct/unwrapped protected requests and SDK-cache bypass;
 - suppression of an ambiguous second mutating send.
 
-These are controlled integration tests, not tests against a public third-party server, a production identity provider, or multiple worker processes. Passing them does not establish a cross-tenant disclosure vulnerability or prove ecosystem-wide prevalence.
+These are controlled tests, not tests against a public third-party server or a production identity provider. The SQLite unit tests use spawned processes to test shared-file serialization; the Streamable HTTP adapter test uses two independent SQLite authority instances against the same file. Passing them does not establish a cross-tenant disclosure vulnerability or prove ecosystem-wide prevalence.
 
 ## Hard limits
 
-- The fence and its lock are in-memory and process-local. There is no durable epoch, cross-worker CAS, multi-region authority, or shared invocation queue.
+- The in-memory backend is process-local. The optional SQLite backend provides same-host multi-process epoch serialization only; it is not a multi-host or multi-region authority.
+- SQLite's opaque delivery-intent queue is a separate primitive, not automatically wired into `ContextFencedMCPClient`. A host must connect its protected result store and invocation dispatcher, and the final recipient must enforce the invocation ID and epoch before exposing a result.
+- `reconcile_stuck_dispatches` marks old `dispatching` rows as `unknown`; it never requeues them. The age threshold does not prove whether bytes reached a recipient.
 - The adapter covers high-level `tools/call`, `tools/list`, and the SDK callbacks used by MRTR. It is not a complete guard for every MCP method, every notification, every extension, or every host framework.
 - The SDK middleware API is provisional; the adapter is pinned to one release.
-- The final host delivery and context transition must be coordinated by the same event-loop authority. A distributed host needs a durable fence authority and an invocation-bound delivery queue before claiming cross-worker isolation.
+- The adapter's direct return is fenced at its local release linearization point. If an application stores, forwards, renders, or sends the result later, that final consumer must re-check the invocation binding/epoch; the SQLite queue documents the same limitation for external socket writes.
 - Fingerprints supplied by callers are only as trustworthy as the middleware that derives them.
 - No remote effect can be undone by dropping a stale result.
 

@@ -106,9 +106,9 @@ An optional SQLite backend persists Context Epoch Fence state across workers on 
 
 ## Experimental Python client adapter
 
-An optional `mcp-adapter` extra pins the official MCP Python SDK 2.4.0 and adds a process-local `ContextFencedMCPClient` for `tools/call` and `tools/list`. It disables the SDK response cache, retains one epoch lease across MRTR continuations, fences configured sampling/elicitation/roots callbacks, and blocks blind mutating or unknown retries. A bounded `list_tools_pages` helper validates cursor chains and duplicate tool names.
+An optional `mcp-adapter` extra pins the official MCP Python SDK 2.4.0 and adds a `ContextFencedMCPClient` for `tools/call` and `tools/list`. It disables the SDK response cache, retains one epoch lease across MRTR continuations, fences configured sampling/elicitation/roots callbacks, and blocks blind mutating or unknown retries. A bounded `list_tools_pages` helper validates cursor chains and duplicate tool names.
 
-This is a research integration against the SDK's provisional middleware API, not a production policy gateway or multi-worker fence. It does not validate OAuth credentials, prove a remote operation was rolled back, or guarantee that a server's catalog remained immutable across pages. See the [Python client adapter guide](docs/python-client-adapter.md) for the threat model, setup, and limits.
+The adapter supports both the process-local in-memory fence and an experimental SQLite epoch authority for multiple processes on one host. The SQLite delivery-intent queue is available as a separate primitive, not an automatic host dispatcher. This is a research integration against the SDK's provisional middleware API, not a production policy gateway or multi-host fence. It does not validate OAuth credentials, prove a remote operation was rolled back, or guarantee that a server's catalog remained immutable across pages. See the [Python client adapter guide](docs/python-client-adapter.md) for the threat model, setup, and limits.
 
 ## Consumer profiles
 

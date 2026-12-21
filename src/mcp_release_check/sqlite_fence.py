@@ -264,6 +264,32 @@ class SQLiteContextEpochFence(ContextEpochFence):
             ).fetchone()
             return int(row["count"])
 
+    @property
+    def dispatching_delivery_count(self) -> int:
+        with closing(self._connect()) as connection:
+            row = connection.execute(
+                """
+                SELECT COUNT(*) AS count
+                FROM mcp_fence_deliveries
+                WHERE fence_key = ? AND status = 'dispatching'
+                """,
+                (self._fence_key,),
+            ).fetchone()
+            return int(row["count"])
+
+    @property
+    def unknown_delivery_count(self) -> int:
+        with closing(self._connect()) as connection:
+            row = connection.execute(
+                """
+                SELECT COUNT(*) AS count
+                FROM mcp_fence_deliveries
+                WHERE fence_key = ? AND status = 'unknown'
+                """,
+                (self._fence_key,),
+            ).fetchone()
+            return int(row["count"])
+
     def transition(self, new_binding: ContextBinding) -> ContextTransition:
         with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
@@ -746,6 +772,36 @@ class SQLiteContextEpochFence(ContextEpochFence):
             )
             connection.commit()
             return cursor.rowcount == 1
+
+    def reconcile_stuck_dispatches(self, *, older_than_seconds: float) -> int:
+        """Mark old dispatching rows unknown without ever making them replayable.
+
+        Call this from an operator-controlled maintenance job. The age threshold
+        is an ambiguity threshold, not proof that the worker stopped or that no
+        bytes reached the recipient. A late worker's finish_delivery call will
+        fail after the row is marked unknown.
+        """
+        if (
+            isinstance(older_than_seconds, bool)
+            or not isinstance(older_than_seconds, int | float)
+            or not math.isfinite(older_than_seconds)
+            or older_than_seconds <= 0
+        ):
+            raise ValueError("older_than_seconds must be a positive finite number")
+
+        cutoff = time.time() - older_than_seconds
+        with closing(self._connect()) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            cursor = connection.execute(
+                """
+                UPDATE mcp_fence_deliveries
+                SET status = 'unknown', updated_at = ?
+                WHERE fence_key = ? AND status = 'dispatching' AND updated_at <= ?
+                """,
+                (time.time(), self._fence_key, cutoff),
+            )
+            connection.commit()
+            return cursor.rowcount
 
     def delivery_status(self, delivery_id: str) -> str | None:
         with closing(self._connect()) as connection:

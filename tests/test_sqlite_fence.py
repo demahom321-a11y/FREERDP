@@ -308,3 +308,35 @@ def test_database_schema_from_a_newer_version_is_rejected(tmp_path: Path):
 def test_persistent_backend_rejects_in_memory_database():
     with pytest.raises(ValueError, match="persistent file"):
         SQLiteContextEpochFence(":memory:", binding())
+
+
+def test_stuck_dispatch_is_reconciled_as_unknown_never_requeued(tmp_path: Path):
+    fence = SQLiteContextEpochFence(tmp_path / "fence.sqlite3", binding())
+    lease = fence.begin_operation("operation-stuck-dispatch")
+    _, delivery_id = fence.enqueue_delivery(
+        lease,
+        invocation_id="invocation-stuck-dispatch",
+        payload_ref="secure-result://opaque/stuck",
+    )
+    assert delivery_id is not None
+    assert fence.finish_operation(lease)
+
+    intent = fence.claim_delivery("worker-crashed")
+    assert intent is not None
+    assert fence.begin_delivery(intent).allowed
+    assert fence.dispatching_delivery_count == 1
+
+    time.sleep(0.03)
+    assert fence.reconcile_stuck_dispatches(older_than_seconds=0.01) == 1
+    assert fence.delivery_status(delivery_id) == "unknown"
+    assert fence.unknown_delivery_count == 1
+    assert fence.dispatching_delivery_count == 0
+    assert fence.claim_delivery("worker-recovery") is None
+    assert fence.finish_delivery(intent, outcome="sent") is False
+
+
+@pytest.mark.parametrize("age", [0, -1, float("nan"), float("inf"), True])
+def test_stuck_dispatch_reconciliation_rejects_invalid_age(tmp_path: Path, age):
+    fence = SQLiteContextEpochFence(tmp_path / "fence.sqlite3", binding())
+    with pytest.raises(ValueError, match="positive finite"):
+        fence.reconcile_stuck_dispatches(older_than_seconds=age)

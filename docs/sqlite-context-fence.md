@@ -90,6 +90,7 @@ This does not make an external socket write atomic with a database transaction. 
 - A claim that expires before dispatch authorization can be reclaimed by another worker.
 - A stale claim cannot be dispatched after its claim token has been replaced.
 - Once an item enters dispatching, it is not automatically reclaimed or replayed.
+- An operator-controlled maintenance job may call `reconcile_stuck_dispatches(older_than_seconds=...)` to classify old dispatching rows as `unknown`. This is not proof of non-delivery and does not authorize replay.
 - A worker that cannot prove whether a send occurred must mark the delivery unknown and reconcile.
 - The queue does not promise exactly-once delivery. It favors suppressing duplicate dispatch over automatically replaying an ambiguous send.
 
