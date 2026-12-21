@@ -1,6 +1,6 @@
 """Command-line entry point."""
 
-from __future__ import annotations
+from __future__ import annotations  # noqa: I001
 
 import argparse
 import json

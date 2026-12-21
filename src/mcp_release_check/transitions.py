@@ -5,7 +5,7 @@ servers, inspect credentials, or infer cross-principal disclosure from a cache
 coordinator trace alone.
 """
 
-from __future__ import annotations
+from __future__ import annotations  # noqa: I001
 
 import hashlib
 import json
@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from jsonschema import Draft202012Validator
+
 from mcp_release_check.loader import _read_json
 
 _SCHEMA = json.loads(
@@ -46,7 +47,9 @@ def load_context_transition_run(path: str | Path) -> dict[str, Any]:
     if errors:
         error = errors[0]
         location = ".".join(str(part) for part in error.absolute_path) or "$"
-        raise ValueError(f"{source}: invalid context-transition bundle at {location}: {error.message}")
+        raise ValueError(
+            f"{source}: invalid context-transition bundle at {location}: {error.message}"
+        )
     return value
 
 

@@ -1,4 +1,4 @@
-import hashlib
+import hashlib  # noqa: I001
 import json
 from pathlib import Path
 
