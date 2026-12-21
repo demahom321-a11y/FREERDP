@@ -4,6 +4,7 @@ The dispatcher keeps a durable per-fence dispatch gate active for the complete
 awaited send. Context transitions fail fast while a send is active; a crashed
 worker's expired gate becomes UNKNOWN rather than replayable.
 """
+
 from __future__ import annotations
 
 import asyncio
