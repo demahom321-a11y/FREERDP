@@ -80,129 +80,123 @@ def test_expired_dispatch_gate_becomes_unknown_before_context_transition(tmp_pat
     assert fence.finish_delivery(intent, outcome="sent") is False
 
 
-def test_dispatcher_holds_gate_during_send_and_renews_it(tmp_path: Path):
-    async def scenario():
-        database = tmp_path / "dispatcher.sqlite3"
-        fence = SQLiteContextEpochFence(
-            database,
-            binding(),
-            dispatch_lease_seconds=0.06,
+@pytest.mark.anyio
+async def test_dispatcher_holds_gate_during_send_and_renews_it(tmp_path: Path):
+    database = tmp_path / "dispatcher.sqlite3"
+    fence = SQLiteContextEpochFence(
+        database,
+        binding(),
+        dispatch_lease_seconds=0.06,
+    )
+    delivery_id = enqueue_one(fence, operation_id="dispatcher-op")
+    entered = asyncio.Event()
+    release = asyncio.Event()
+    sent: list[tuple[str, int, Any]] = []
+
+    async def resolve(reference: str) -> str:
+        return f"payload:{reference}"
+
+    async def send(invocation_id: str, epoch: int, payload: Any) -> None:
+        entered.set()
+        await release.wait()
+        sent.append((invocation_id, epoch, payload))
+
+    dispatcher = ContextBoundDeliveryDispatcher(
+        fence,
+        resolve_payload=resolve,
+        send=send,
+        heartbeat_interval_seconds=0.01,
+    )
+    task = asyncio.create_task(dispatcher.deliver_next("delivery-worker"))
+    await asyncio.wait_for(entered.wait(), timeout=2)
+
+    other_worker = SQLiteContextEpochFence(
+        database,
+        binding(),
+        dispatch_lease_seconds=0.06,
+    )
+    await asyncio.sleep(0.10)
+    with pytest.raises(ActiveDeliveryGateError):
+        other_worker.transition(binding(server="e"))
+
+    release.set()
+    outcome = await asyncio.wait_for(task, timeout=2)
+    assert outcome.status == "sent"
+    assert outcome.delivery_id == delivery_id
+    assert sent == [
+        (
+            "invoke-dispatcher-op",
+            1,
+            "payload:secure-result://opaque/dispatcher-op",
         )
-        delivery_id = enqueue_one(fence, operation_id="dispatcher-op")
-        entered = asyncio.Event()
-        release = asyncio.Event()
-        sent: list[tuple[str, int, Any]] = []
-
-        async def resolve(reference: str) -> str:
-            return f"payload:{reference}"
-
-        async def send(invocation_id: str, epoch: int, payload: Any) -> None:
-            entered.set()
-            await release.wait()
-            sent.append((invocation_id, epoch, payload))
-
-        dispatcher = ContextBoundDeliveryDispatcher(
-            fence,
-            resolve_payload=resolve,
-            send=send,
-            heartbeat_interval_seconds=0.01,
-        )
-        task = asyncio.create_task(dispatcher.deliver_next("delivery-worker"))
-        await asyncio.wait_for(entered.wait(), timeout=2)
-
-        other_worker = SQLiteContextEpochFence(
-            database,
-            binding(),
-            dispatch_lease_seconds=0.06,
-        )
-        await asyncio.sleep(0.10)
-        with pytest.raises(ActiveDeliveryGateError):
-            other_worker.transition(binding(server="e"))
-
-        release.set()
-        outcome = await asyncio.wait_for(task, timeout=2)
-        assert outcome.status == "sent"
-        assert outcome.delivery_id == delivery_id
-        assert sent == [
-            (
-                "invoke-dispatcher-op",
-                1,
-                "payload:secure-result://opaque/dispatcher-op",
-            )
-        ]
-        assert fence.delivery_status(delivery_id) == "sent"
-        assert other_worker.transition(binding(server="e")).current_epoch == 2
-
-    asyncio.run(scenario())
+    ]
+    assert fence.delivery_status(delivery_id) == "sent"
+    assert other_worker.transition(binding(server="e")).current_epoch == 2
 
 
-def test_dispatcher_marks_sender_failure_unknown_and_never_replays(tmp_path: Path):
-    async def scenario():
-        fence = SQLiteContextEpochFence(tmp_path / "send-failure.sqlite3", binding())
-        delivery_id = enqueue_one(fence, operation_id="send-failure")
-        calls = 0
+@pytest.mark.anyio
+async def test_dispatcher_marks_sender_failure_unknown_and_never_replays(tmp_path: Path):
+    fence = SQLiteContextEpochFence(tmp_path / "send-failure.sqlite3", binding())
+    delivery_id = enqueue_one(fence, operation_id="send-failure")
+    calls = 0
 
-        def resolve(_reference: str) -> dict[str, str]:
-            return {"result": "private"}
+    def resolve(_reference: str) -> dict[str, str]:
+        return {"result": "private"}
 
-        async def fail_send(_invocation_id: str, _epoch: int, _payload: Any) -> None:
-            nonlocal calls
-            calls += 1
-            raise TimeoutError("recipient acknowledgement was lost")
+    async def fail_send(_invocation_id: str, _epoch: int, _payload: Any) -> None:
+        nonlocal calls
+        calls += 1
+        raise TimeoutError("recipient acknowledgement was lost")
 
-        dispatcher = ContextBoundDeliveryDispatcher(
-            fence,
-            resolve_payload=resolve,
-            send=fail_send,
-            heartbeat_interval_seconds=0.01,
-        )
-        outcome = await dispatcher.deliver_next("worker-a")
+    dispatcher = ContextBoundDeliveryDispatcher(
+        fence,
+        resolve_payload=resolve,
+        send=fail_send,
+        heartbeat_interval_seconds=0.01,
+    )
+    outcome = await dispatcher.deliver_next("worker-a")
 
-        assert outcome.status == "unknown"
-        assert outcome.delivery_id == delivery_id
-        assert outcome.reason == "send_failed:TimeoutError"
-        assert calls == 1
-        assert fence.delivery_status(delivery_id) == "unknown"
-        assert fence.claim_delivery("worker-b") is None
-        assert fence.transition(binding(server="d")).current_epoch == 2
-
-    asyncio.run(scenario())
+    assert outcome.status == "unknown"
+    assert outcome.delivery_id == delivery_id
+    assert outcome.reason == "send_failed:TimeoutError"
+    assert calls == 1
+    assert fence.delivery_status(delivery_id) == "unknown"
+    assert fence.claim_delivery("worker-b") is None
+    assert fence.transition(binding(server="d")).current_epoch == 2
 
 
-def test_context_switch_during_payload_resolution_discards_before_send(tmp_path: Path):
-    async def scenario():
-        database = tmp_path / "resolve-race.sqlite3"
-        fence = SQLiteContextEpochFence(database, binding())
-        delivery_id = enqueue_one(fence, operation_id="resolve-race")
-        resolving = asyncio.Event()
-        release = asyncio.Event()
-        sent: list[str] = []
+@pytest.mark.anyio
+async def test_context_switch_during_payload_resolution_discards_before_send(tmp_path: Path):
+    database = tmp_path / "resolve-race.sqlite3"
+    fence = SQLiteContextEpochFence(database, binding())
+    delivery_id = enqueue_one(fence, operation_id="resolve-race")
+    resolving = asyncio.Event()
+    release = asyncio.Event()
+    sent: list[str] = []
 
-        async def resolve(_reference: str) -> str:
-            resolving.set()
-            await release.wait()
-            return "payload"
+    async def resolve(_reference: str) -> str:
+        resolving.set()
+        await release.wait()
+        return "payload"
 
-        async def send(invocation_id: str, _epoch: int, _payload: Any) -> None:
-            sent.append(invocation_id)
+    async def send(invocation_id: str, _epoch: int, _payload: Any) -> None:
+        sent.append(invocation_id)
 
-        dispatcher = ContextBoundDeliveryDispatcher(
-            fence,
-            resolve_payload=resolve,
-            send=send,
-        )
-        task = asyncio.create_task(dispatcher.deliver_next("worker-a"))
-        await asyncio.wait_for(resolving.wait(), timeout=2)
-        fence.transition(binding(auth="d"))
-        release.set()
+    dispatcher = ContextBoundDeliveryDispatcher(
+        fence,
+        resolve_payload=resolve,
+        send=send,
+    )
+    task = asyncio.create_task(dispatcher.deliver_next("worker-a"))
+    await asyncio.wait_for(resolving.wait(), timeout=2)
+    fence.transition(binding(auth="d"))
+    release.set()
 
-        outcome = await asyncio.wait_for(task, timeout=2)
-        assert outcome.status == "discarded"
-        assert outcome.delivery_id == delivery_id
-        assert sent == []
-        assert fence.delivery_status(delivery_id) == "discarded"
-
-    asyncio.run(scenario())
+    outcome = await asyncio.wait_for(task, timeout=2)
+    assert outcome.status == "discarded"
+    assert outcome.delivery_id == delivery_id
+    assert sent == []
+    assert fence.delivery_status(delivery_id) == "discarded"
 
 
 def test_dispatch_claim_cannot_be_replaced_by_a_different_fence_key(tmp_path: Path):
