@@ -73,8 +73,8 @@ LIMITATIONS = (
         "directory; it has no production at-rest encryption or key-management policy"
     ),
     (
-        "no public webhook receiver, outbound network, live identity service, multi-host authority, "
-        "or multi-region test"
+        "no public webhook receiver, outbound network, live identity service, "
+        "multi-host authority, or multi-region test"
     ),
     "no claim of an SDK vulnerability, cross-tenant exploit, prevalence, or exactly-once delivery",
 )
