@@ -59,14 +59,8 @@ class VerifiedOIDCContext:
     scopes: tuple[str, ...]
     realm_roles: tuple[str, ...]
 
-    def binding(
-        self,
-        *,
-        hmac_key: bytes,
-        server_identity: str,
-        tool_catalog: Mapping[str, Any],
-    ) -> ContextBinding:
-        authorization_context = AuthorizationContext(
+    def authorization_context(self) -> AuthorizationContext:
+        return AuthorizationContext(
             issuer=self.issuer,
             subject=self.subject,
             oauth_client_id=self.client_id,
@@ -76,6 +70,15 @@ class VerifiedOIDCContext:
             roles=self.realm_roles,
             policy_revision=self.policy_epoch,
         )
+
+    def binding(
+        self,
+        *,
+        hmac_key: bytes,
+        server_identity: str,
+        tool_catalog: Mapping[str, Any],
+    ) -> ContextBinding:
+        authorization_context = self.authorization_context()
         return ContextBinding(
             authorization_context_fingerprint=ContextEquivalenceOracle().fingerprint(
                 authorization_context,
