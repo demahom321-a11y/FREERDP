@@ -1,0 +1,57 @@
+# False-public response-cache proof of concept
+
+**Status: Phase 0 local-only PoC.** This experiment checks whether a response labelled cacheScope=public is interchangeable across two or more verified authorization contexts for the same server, protocol revision, method, request parameters, and cursor.
+
+## Why this test is required
+
+Under SEP-2549, public permits a shared cache or gateway to store and serve a result to any user; private restricts sharing to the requesting user's authorization context. The server is making a classification assertion. cacheScope is not an access-control mechanism.
+
+A server that labels per-principal data as public can therefore cause a shared cache to return one principal's response to another. The PoC uses two synthetic tenants and a deliberately mislabelled response to demonstrate that cache-key behavior.
+
+## Run
+
+From the repository root:
+
+    python -m pytest tests/test_false_public_oracle.py -q
+
+## Observation model
+
+The harness compares only observations collected in the same bounded comparison round and with the same:
+
+- server identity fingerprint;
+- protocol revision;
+- cacheable MCP method;
+- request-parameter fingerprint;
+- pagination cursor fingerprint;
+- a bounded comparison-round fingerprint so unrelated captures from different windows are not merged.
+
+It requires at least two distinct verified principal fingerprints. Response bodies, request parameters, and principal identifiers are not written to reports. Instead, the caller supplies one ephemeral HMAC key for the whole experiment. Keep that key outside evidence artifacts and do not reuse it across investigations.
+
+Pagination-chain fingerprints are bound to the server, protocol, method, request, verified principal, and comparison round. Reusing a caller-supplied chain label across unrelated requests or principals therefore does not merge them into one pagination sequence.
+
+## Outcomes
+
+- PUBLIC_VARIANCE_DETECTED: same request and server, different response fingerprints across principals while labelled public.
+- SCOPE_INCONSISTENCY_DETECTED: comparable observations or pages disagree on cacheScope; cross-principal scope variation is a review signal, not automatically a protocol violation.
+- NO_PUBLIC_VARIANCE_OBSERVED: comparable multi-principal observations did not vary in the tested sample.
+- INDETERMINATE: insufficient cross-principal evidence.
+
+A variance finding is not automatically a production data-leak finding. It establishes that the sampled response is not interchangeable across those principals. To establish a shared-cache exposure, the experiment must also show a shared cache serving one principal's entry to another. The SharedCacheSimulator test is synthetic and demonstrates that mechanism only.
+
+## Important protocol boundaries
+
+- ttlMs is a freshness hint, not a promise that data cannot change before expiry.
+- A relevant notification invalidates a cached response even while its TTL is active.
+- TTL is checked on access; it is not inherently a polling interval.
+- Every page in a single paginated list request must retain the same cacheScope.
+- A cursor-invalid response should cause cached pages to be discarded and the list to be fetched again from the beginning.
+- A public label is not an authorization grant. The gateway still owns identity validation, access control, and safe cache partitioning.
+
+## What this does not prove
+
+- It does not scan or connect to a real MCP server.
+- It does not authenticate JWTs or derive a trusted principal. The caller must receive the principal from verified host middleware.
+- It does not prove any named product is vulnerable.
+- It does not measure ecosystem prevalence or false-positive rates.
+- It does not replace full end-to-end testing against a production-like gateway and SDK.
+- Exact response fingerprinting can flag benign user-dependent metadata. Findings require interpretation and, where needed, a schema-aware or field-projection review before escalation.
