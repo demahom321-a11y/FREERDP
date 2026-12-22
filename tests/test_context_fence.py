@@ -256,6 +256,13 @@ def test_commit_callback_cannot_reenter_a_context_transition() -> None:
     lease = fence.begin_operation("reentrant-transition")
 
     def commit() -> str:
+        nested_verdict, nested_result = fence.commit_if_current(
+            lease,
+            boundary="cache_write",
+            commit=lambda: "nested",
+        )
+        assert nested_verdict.allowed
+        assert nested_result == "nested"
         with pytest.raises(RuntimeError, match="must not re-enter"):
             fence.transition(binding(authorization="b"))
         return "committed"
@@ -272,4 +279,3 @@ def test_commit_callback_cannot_reenter_a_context_transition() -> None:
     assert fence.binding == original
     final_verdict = fence.authorize_release(lease, boundary="cache_write")
     assert final_verdict.allowed
-
