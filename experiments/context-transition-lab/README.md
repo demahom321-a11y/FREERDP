@@ -9,7 +9,7 @@ The probe targets the response-cache coordinator in the official TypeScript MCP 
 The upstream report is [typescript-sdk issue #3075](https://github.com/modelcontextprotocol/typescript-sdk/issues/3075). Its author supplied a deterministic eight-case coordinator-level reproduction and explicitly noted that it was not an end-to-end transport reproduction. This lab independently re-runs the behavior against the pinned source commit below; it does not claim to have discovered the issue.
 
 - SDK repository: https://github.com/modelcontextprotocol/typescript-sdk
-- Pinned source commit: be37b5cdb5842d3ba256162956489f1fdc06ab3a
+- Pinned source commit: fae78de4b96fac9a5999e8dbbaf089750e60461f
 - Package version at that commit: @modelcontextprotocol/client 2.6.0
 - Source under test: packages/client/src/client/responseCache.ts
 
