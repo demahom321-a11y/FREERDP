@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "scenario_id": "mcp-streamable-http-epoch-transition-v1",
+  "protocol_revision": "2026-07-28",
+  "initial_epoch": 1,
+  "transition_epoch": 2,
+  "stale_tool": "held_result",
+  "current_epoch_tool": "context_epoch",
+  "fresh_tool": "fresh_result",
+  "stale_outcome": "reject",
+  "fresh_outcome": "accept"
+}
