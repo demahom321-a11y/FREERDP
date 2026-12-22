@@ -119,7 +119,7 @@ class BoundaryRequest:
         _require_text(self.request_id, "request_id")
         if not isinstance(self.method, str) or not _METHOD.fullmatch(self.method):
             raise ValueError("method must be a bounded MCP method identifier")
-        if self.transport not in {"stdio", "streamable_http"}:
+        if not isinstance(self.transport, str) or self.transport not in {"stdio", "streamable_http"}:
             raise ValueError("transport must be 'stdio' or 'streamable_http'")
         if self.tool_name is not None:
             _require_text(self.tool_name, "tool_name")
@@ -145,7 +145,9 @@ class BoundaryObservation:
             raise TypeError("sequence must be an integer")
         if not 1 <= self.sequence <= 9_007_199_254_740_991:
             raise ValueError("sequence must be a positive safe integer")
-        if self.reason_code is not None and not _REASON.fullmatch(self.reason_code):
+        if self.reason_code is not None and (
+            not isinstance(self.reason_code, str) or not _REASON.fullmatch(self.reason_code)
+        ):
             raise ValueError("reason_code must be a short machine-readable code")
         if self.cache_mode is not None:
             object.__setattr__(
@@ -280,7 +282,13 @@ class BoundaryTrace:
             {"format", "schema_version", "trace_id", "context", "request", "observations", "status"},
             "trace",
         )
-        if payload["format"] != FORMAT or payload["schema_version"] != SCHEMA_VERSION:
+        schema_version = payload["schema_version"]
+        if (
+            payload["format"] != FORMAT
+            or isinstance(schema_version, bool)
+            or not isinstance(schema_version, int)
+            or schema_version != SCHEMA_VERSION
+        ):
             raise ValueError("unsupported boundary trace format or schema version")
         if not isinstance(payload["context"], dict):
             raise ValueError("context must be an object")
