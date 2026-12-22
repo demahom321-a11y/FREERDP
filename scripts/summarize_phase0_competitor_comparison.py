@@ -104,8 +104,7 @@ def build_manifest(root: Path) -> dict[str, object]:
         raise SystemExit("The private same-principal cache-hit control did not pass.")
     private_call_delta = private_isolation.get("server_call_delta")
     if not isinstance(private_call_delta, dict) or any(
-        private_call_delta.get(name, 0) <= 0
-        for name in ("private_tenant_a", "private_tenant_b")
+        private_call_delta.get(name, 0) <= 0 for name in ("private_tenant_a", "private_tenant_b")
     ):
         raise SystemExit("Both principals must reach the server for their private response.")
 
