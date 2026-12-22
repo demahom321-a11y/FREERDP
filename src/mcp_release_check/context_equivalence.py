@@ -104,9 +104,7 @@ class AuthorizationContext:
         revision = self.policy_revision
         if revision is not None:
             if isinstance(revision, bool) or not isinstance(revision, (str, int)):
-                raise TypeError(
-                    "policy_revision must be a non-negative integer, string, or None"
-                )
+                raise TypeError("policy_revision must be a non-negative integer, string, or None")
             if isinstance(revision, int) and revision < 0:
                 raise ValueError("policy_revision must be non-negative")
             if isinstance(revision, str) and not revision.strip():
