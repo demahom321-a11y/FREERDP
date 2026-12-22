@@ -70,10 +70,16 @@ async fn main() -> Result<()> {
     )
     .await?;
 
+    let current_epoch_tool = scenario["current_epoch_tool"]
+        .as_str()
+        .context("missing current_epoch_tool")?
+        .to_owned();
+    let fresh_tool = scenario["fresh_tool"]
+        .as_str()
+        .context("missing fresh_tool")?
+        .to_owned();
     let initial_result = client
-        .call_tool(CallToolRequestParams::new(
-            scenario["current_epoch_tool"].as_str().context("missing current_epoch_tool")?,
-        ))
+        .call_tool(CallToolRequestParams::new(current_epoch_tool.clone()))
         .await?;
     let initial = tool_json(initial_result)?;
     if initial["epoch"] != scenario["initial_epoch"] {
@@ -107,9 +113,7 @@ async fn main() -> Result<()> {
     let (client, stale_result) = pending.await??;
     let stale = tool_json(stale_result)?;
     let current_result = client
-        .call_tool(CallToolRequestParams::new(
-            scenario["current_epoch_tool"].as_str().context("missing current_epoch_tool")?,
-        ))
+        .call_tool(CallToolRequestParams::new(current_epoch_tool))
         .await?;
     let current = tool_json(current_result)?;
     let stale_rejected = recipient_epoch_guard(stale, &current["epoch"]).is_err();
@@ -118,9 +122,7 @@ async fn main() -> Result<()> {
     }
 
     let fresh_result = client
-        .call_tool(CallToolRequestParams::new(
-            scenario["fresh_tool"].as_str().context("missing fresh_tool")?,
-        ))
+        .call_tool(CallToolRequestParams::new(fresh_tool))
         .await?;
     let fresh = tool_json(fresh_result)?;
     recipient_epoch_guard(fresh, &current["epoch"])
