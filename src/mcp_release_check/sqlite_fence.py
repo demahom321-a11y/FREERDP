@@ -1095,3 +1095,187 @@ class SQLiteContextEpochFence(ContextEpochFence):
                 (self._fence_key, delivery_id),
             ).fetchone()
             return None if row is None else str(row["status"])
+
+
+    @staticmethod
+    def _validate_recipient_scope(invocation_id: str, epoch: int) -> None:
+        if (
+            not isinstance(invocation_id, str)
+            or not invocation_id.strip()
+            or len(invocation_id) > 512
+        ):
+            raise ValueError("invocation_id must be a non-empty string of at most 512 characters")
+        if isinstance(epoch, bool) or not isinstance(epoch, int) or epoch < 1:
+            raise ValueError("recipient epoch must be a positive integer")
+
+    def _recipient_result_verdict(
+        self,
+        connection: sqlite3.Connection,
+        *,
+        invocation_id: str,
+        epoch: int,
+        expected_invocation_id: str,
+        expected_epoch: int,
+        purpose: Literal["publish", "consume"],
+    ) -> FenceVerdict:
+        state = self._state(connection)
+        current_epoch = int(state["epoch"])
+        if invocation_id != expected_invocation_id:
+            return FenceVerdict(
+                FenceDecision.DROP_STALE,
+                "result_delivery",
+                "recipient",
+                epoch,
+                current_epoch,
+                ("invocation_id_mismatch",),
+            )
+        if epoch != expected_epoch:
+            return FenceVerdict(
+                FenceDecision.DROP_STALE,
+                "result_delivery",
+                invocation_id,
+                epoch,
+                current_epoch,
+                ("recipient_epoch_mismatch",),
+            )
+
+        row = connection.execute(
+            """
+            SELECT operation_id, fence_id, epoch, binding_json, invocation_id,
+                   status, worker_id, claim_token
+            FROM mcp_fence_deliveries
+            WHERE fence_key = ? AND invocation_id = ?
+            """,
+            (self._fence_key, invocation_id),
+        ).fetchone()
+        if row is None:
+            return FenceVerdict(
+                FenceDecision.UNKNOWN_OPERATION,
+                "result_delivery",
+                invocation_id,
+                epoch,
+                current_epoch,
+                ("recipient_delivery_unknown",),
+            )
+
+        expected_status = "dispatching" if purpose == "publish" else "sent"
+        if row["status"] != expected_status:
+            return FenceVerdict(
+                FenceDecision.UNKNOWN_OPERATION,
+                "result_delivery",
+                str(row["operation_id"]),
+                epoch,
+                current_epoch,
+                (f"recipient_delivery_not_{expected_status}",),
+            )
+        if int(row["epoch"]) != epoch or row["invocation_id"] != invocation_id:
+            return FenceVerdict(
+                FenceDecision.UNKNOWN_OPERATION,
+                "result_delivery",
+                str(row["operation_id"]),
+                epoch,
+                current_epoch,
+                ("recipient_delivery_binding_mismatch",),
+            )
+
+        saved_binding = self._binding_from_json(row["binding_json"])
+        current_binding = self._binding_from_json(state["binding_json"])
+        stale_reasons = list(saved_binding.changed_dimensions(current_binding))
+        if int(row["epoch"]) != current_epoch:
+            stale_reasons.append("epoch_advanced")
+        if row["fence_id"] != state["fence_id"]:
+            stale_reasons.append("fence_recreated")
+        if stale_reasons:
+            return FenceVerdict(
+                FenceDecision.DROP_STALE,
+                "result_delivery",
+                str(row["operation_id"]),
+                epoch,
+                current_epoch,
+                tuple(stale_reasons),
+            )
+
+        if purpose == "publish":
+            gate = self._active_dispatch_gate(connection, now=time.time())
+            if (
+                gate is None
+                or gate["delivery_id"] is None
+                or gate["worker_id"] != row["worker_id"]
+                or gate["claim_token"] != row["claim_token"]
+            ):
+                return FenceVerdict(
+                    FenceDecision.UNKNOWN_OPERATION,
+                    "result_delivery",
+                    str(row["operation_id"]),
+                    epoch,
+                    current_epoch,
+                    ("recipient_dispatch_gate_missing_or_expired",),
+                )
+
+        return FenceVerdict(
+            FenceDecision.ALLOW,
+            "result_delivery",
+            str(row["operation_id"]),
+            epoch,
+            current_epoch,
+            (),
+        )
+
+    def authorize_recipient_publication(
+        self,
+        *,
+        invocation_id: str,
+        epoch: int,
+        expected_invocation_id: str,
+        expected_epoch: int,
+    ) -> FenceVerdict:
+        """Authorize a synchronous mailbox enqueue under the active dispatch gate.
+
+        The caller must enqueue into its invocation-local mailbox immediately
+        after this method returns, without awaiting or performing network I/O.
+        The dispatch gate remains active until the dispatcher settles the send,
+        so a context transition cannot interleave with that local enqueue.
+        """
+        self._validate_recipient_scope(invocation_id, epoch)
+        self._validate_recipient_scope(expected_invocation_id, expected_epoch)
+        with closing(self._connect()) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            verdict = self._recipient_result_verdict(
+                connection,
+                invocation_id=invocation_id,
+                epoch=epoch,
+                expected_invocation_id=expected_invocation_id,
+                expected_epoch=expected_epoch,
+                purpose="publish",
+            )
+            connection.commit()
+            return verdict
+
+    def authorize_recipient_consumption(
+        self,
+        *,
+        invocation_id: str,
+        epoch: int,
+        expected_invocation_id: str,
+        expected_epoch: int,
+    ) -> FenceVerdict:
+        """Authorize one final mailbox read after the delivery settled as sent.
+
+        The check is serialized with context transitions. A result published
+        before an A -> B -> A transition cannot be consumed under the later
+        epoch, even when the non-secret context fingerprint returns to A.
+        """
+        self._validate_recipient_scope(invocation_id, epoch)
+        self._validate_recipient_scope(expected_invocation_id, expected_epoch)
+        with closing(self._connect()) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            verdict = self._recipient_result_verdict(
+                connection,
+                invocation_id=invocation_id,
+                epoch=epoch,
+                expected_invocation_id=expected_invocation_id,
+                expected_epoch=expected_epoch,
+                purpose="consume",
+            )
+            connection.commit()
+            return verdict
