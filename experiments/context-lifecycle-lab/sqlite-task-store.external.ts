@@ -212,6 +212,20 @@ export class SQLiteTaskStore implements TaskStore {
         });
     }
 
+
+    /** Release the current lease without changing the fence; a later claim increments it. */
+    async releaseLease(lease: TaskExecutionLease, access?: TaskAccess): Promise<boolean> {
+        return this.#transaction(() => {
+            const row = this.#leasedRow(lease, access);
+            if (row === undefined || TERMINAL.has(row.status)) return false;
+            this.#database.prepare(
+                'UPDATE mcp_tasks SET worker_owner = NULL, lease_until = NULL, last_updated_at = ? ' +
+                    'WHERE task_id = ? AND worker_owner = ? AND fencing_token = ?'
+            ).run(this.#now(), lease.taskId, lease.workerId, lease.fencingToken);
+            return true;
+        });
+    }
+
     /** Persist progress only while this worker still owns an unexpired lease. */
     async updateStatusWithLease(
         lease: TaskExecutionLease,
@@ -410,96 +424,6 @@ export class SQLiteTaskStore implements TaskStore {
                     'WHERE task_id = ?'
             ).run('cancelled', this.#now(), taskId);
             return true;
-        });
-    }
-
-    /** Persist an execution-side elicitation request; not part of the SDK TaskStore interface. */
-    async requestInput(taskId: string, requests: InputRequests, access?: TaskAccess): Promise<void> {
-        await this.#transaction(() => {
-            const row = this.#lookup(taskId, access);
-            if (row === undefined) throw new Error('Task "' + taskId + '" not found');
-            if (TERMINAL.has(row.status)) throw new Error('Task "' + taskId + '" is no longer running');
-            const keys = Object.keys(requests);
-            if (keys.length === 0) return;
-            if (row.pending_requests_json !== null) {
-                throw new Error('Task "' + taskId + '" is already waiting for input');
-            }
-            const used = new Set(parseJson<string[]>(row.used_input_keys_json, []));
-            const reused = keys.find(key => used.has(key));
-            if (reused !== undefined) {
-                throw new Error('Task "' + taskId + '" already used the input request key "' + reused + '"');
-            }
-            const capabilities = parseJson<ClientCapabilities | undefined>(
-                row.client_capabilities_json,
-                undefined
-            );
-            if (capabilities !== undefined) {
-                for (const [key, request] of Object.entries(requests)) {
-                    const required = requiredClientCapabilitiesForInputRequest(request);
-                    if (required !== undefined && missingClientCapabilities(required, capabilities) !== undefined) {
-                        throw new Error(
-                            'Task "' + taskId + '" cannot request input "' + key + '": client capability was not declared'
-                        );
-                    }
-                }
-            }
-            for (const key of keys) used.add(key);
-            this.#database.prepare(
-                'UPDATE mcp_tasks SET status = ?, pending_requests_json = ?, ' +
-                    'pending_responses_json = ?, input_responses_json = NULL, used_input_keys_json = ?, ' +
-                    'last_updated_at = ? WHERE task_id = ?'
-            ).run('input_required', JSON.stringify(requests), '{}', JSON.stringify([...used]), this.#now(), taskId);
-        });
-    }
-
-    /** Atomically take a complete response map after tasks/update has answered every key. */
-    async takeInputResponses(taskId: string, access?: TaskAccess): Promise<InputResponses | undefined> {
-        return this.#transaction(() => {
-            const row = this.#lookup(taskId, access);
-            if (row === undefined || row.input_responses_json === null) return undefined;
-            const responses = parseJson<InputResponses>(row.input_responses_json, {});
-            this.#database.prepare('UPDATE mcp_tasks SET input_responses_json = NULL WHERE task_id = ?').run(taskId);
-            return responses;
-        });
-    }
-
-    async status(taskId: string, message: string, access?: TaskAccess): Promise<void> {
-        await this.#transaction(() => {
-            const row = this.#lookup(taskId, access);
-            if (row === undefined || TERMINAL.has(row.status)) return;
-            this.#database.prepare(
-                'UPDATE mcp_tasks SET status_message = ?, last_updated_at = ? WHERE task_id = ?'
-            ).run(message, this.#now(), taskId);
-        });
-    }
-
-    async complete(taskId: string, result: CallToolResult, access?: TaskAccess): Promise<void> {
-        await this.#transaction(() => {
-            const row = this.#lookup(taskId, access);
-            if (row === undefined || TERMINAL.has(row.status)) return;
-            this.#database.prepare(
-                'UPDATE mcp_tasks SET status = ?, result_json = ?, error_json = NULL, ' +
-                    'pending_requests_json = NULL, pending_responses_json = NULL, input_responses_json = NULL, ' +
-                    'worker_owner = NULL, lease_until = NULL, fencing_token = fencing_token + 1, ' +
-                    'last_updated_at = ? WHERE task_id = ?'
-            ).run('completed', JSON.stringify(result), this.#now(), taskId);
-        });
-    }
-
-    async fail(
-        taskId: string,
-        error: { code: number; message: string; data?: unknown },
-        access?: TaskAccess
-    ): Promise<void> {
-        await this.#transaction(() => {
-            const row = this.#lookup(taskId, access);
-            if (row === undefined || TERMINAL.has(row.status)) return;
-            this.#database.prepare(
-                'UPDATE mcp_tasks SET status = ?, status_message = ?, error_json = ?, result_json = NULL, ' +
-                    'pending_requests_json = NULL, pending_responses_json = NULL, input_responses_json = NULL, ' +
-                    'worker_owner = NULL, lease_until = NULL, fencing_token = fencing_token + 1, ' +
-                    'last_updated_at = ? WHERE task_id = ?'
-            ).run('failed', error.message, JSON.stringify(error), this.#now(), taskId);
         });
     }
 
