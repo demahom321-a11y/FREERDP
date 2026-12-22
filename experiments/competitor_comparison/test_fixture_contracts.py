@@ -143,19 +143,21 @@ def test_authenticated_fixture_requires_a_verified_subject() -> None:
             )
         )
 
+        async def expect_rejected(call: Any) -> None:
+            try:
+                await call
+            except RuntimeError:
+                return
+            raise AssertionError("An absent or unrecognized principal was accepted.")
+
         for ctx in (missing_user, unknown_user):
-            for call in (
-                lambda: _authenticated_list_tools(ctx, None),
-                lambda: _authenticated_list_resources(ctx, None),
-                lambda: _authenticated_read_resource(
+            await expect_rejected(_authenticated_list_tools(ctx, None))
+            await expect_rejected(_authenticated_list_resources(ctx, None))
+            await expect_rejected(
+                _authenticated_read_resource(
                     ctx,
                     ReadResourceRequestParams(uri="phase0://resource/private"),
-                ),
-            ):
-                try:
-                    await call()
-                except RuntimeError:
-                    continue
-                raise AssertionError("An absent or unrecognized principal was accepted.")
+                )
+            )
 
     asyncio.run(exercise())
