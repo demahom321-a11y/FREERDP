@@ -30,6 +30,20 @@ The Tasks probe tests the boundary between the SDK's default principal policy an
 6. It shows that a denied `tasks/cancel` from the new epoch does not abort the old worker signal by itself; a server-side host revocation path using its retained owner binding can abort it.
 7. It tests the host callback rejecting an unauthenticated task-creation request; the SDK returns that tool-handler failure as an `isError` tool result, and no task handle is issued. The SDK itself deliberately permits an unbound task when the principal callback returns `undefined`, so production hosts must enforce their own fail-closed policy.
 
+### Durable Tasks experiment
+
+The SQLite Tasks probe is a test-only implementation of the official SDK `TaskStore` interface. It exercises the real SDK types and response-validation contract, but it does not replace the SDK's own `TasksExtension` handlers or provide a production worker runtime.
+
+1. It commits task creation before the create operation resolves, then closes the creating process's database handle.
+2. An independent owner worker process reopens the same SQLite file, reads the committed task, and persists an elicitation/input request.
+3. A second independent process with a foreign principal cannot read, update, or cancel the task; those operations have the same hidden/not-found semantics as the official interface.
+4. The owner coordinator answers the pending input from a fresh SQLite connection. The owner worker observes the committed response, consumes it once, and records task completion. A third fresh connection reads the completed result.
+5. Two independent worker processes race to answer the same input key. SQLite write transactions serialize the updates and the first committed response remains the stored answer.
+6. It verifies persisted TTL expiry and rejects invalid TTL/poll interval values.
+7. It stores only an HMAC of the principal, not the principal string itself. The test HMAC key is synthetic and supplied by the test process.
+
+The adapter uses SQLite WAL mode, `synchronous=FULL`, a busy timeout, and `BEGIN IMMEDIATE` around state transitions. The tests prove same-host file-backed persistence and independent local process access only. They do not prove a durable job scheduler, process leases, worker heartbeats, crash-safe exactly-once execution, multi-host transactions, or production encryption/key management. Free-form task context is stored as task data and must not contain credentials or secrets.
+
 ### Events
 
 The Events probe exercises the SDK's real webhook subscription store and delivery path:
@@ -70,12 +84,20 @@ From the repository root, after checking out the exact SDK source commit into `v
     cp experiments/context-lifecycle-lab/tasks-context-lifecycle.external.test.ts \\
       vendor/typescript-sdk/packages/server/test/ext/tasks/contextLifecycleAssurance.external.test.ts
 
+    cp experiments/context-lifecycle-lab/sqlite-task-store.external.ts \\
+      vendor/typescript-sdk/packages/server/test/ext/tasks/sqlite-task-store.external.ts
+    cp experiments/context-lifecycle-lab/sqlite-task-store.worker.external.ts \\
+      vendor/typescript-sdk/packages/server/test/ext/tasks/sqlite-task-store.worker.external.ts
+    cp experiments/context-lifecycle-lab/tasks-sqlite-worker-assurance.external.test.ts \\
+      vendor/typescript-sdk/packages/server/test/ext/tasks/sqliteTaskStoreWorkerAssurance.external.test.ts
+
     cp experiments/context-lifecycle-lab/events-context-lifecycle.external.test.ts \\
       vendor/typescript-sdk/packages/server/test/ext/events/contextLifecycleAssurance.external.test.ts
 
     cd vendor/typescript-sdk
     pnpm --filter @modelcontextprotocol/server test -- \\
       test/ext/tasks/contextLifecycleAssurance.external.test.ts \\
+      test/ext/tasks/sqliteTaskStoreWorkerAssurance.external.test.ts \\
       test/ext/events/contextLifecycleAssurance.external.test.ts
 
 The CI workflow performs these steps and emits a source-hashed JSON evidence manifest only after the test command succeeds.
@@ -90,7 +112,7 @@ The evidence manifest records the exact upstream commit, relevant source-file SH
 
 - Authentication contexts are synthetic `AuthInfo` objects. No real OAuth authorization server, JWT verifier, OIDC provider, or production host middleware is exercised.
 - The example's `principal` callbacks are test fixtures. The production host is responsible for trustworthy claim validation, tenant derivation, effective-permission derivation, and monotonic policy epochs.
-- Tasks use the SDK's `InMemoryTaskStore`. No durable task database, worker queue, crash recovery, or multi-host execution is tested.
+- The original Tasks principal-isolation probes use the SDK's `InMemoryTaskStore`. The additional SQLite probe is an experimental, test-only `TaskStore` implementation with same-host independent-process coverage. It has no durable job-queue lease, heartbeat, worker supervisor, crash-safe exactly-once executor, encryption-at-rest policy, key rotation, or multi-host consistency.
 - Events use the SDK's in-memory webhook store and a recording sender. No public webhook receiver, DNS resolution, TLS, SSRF boundary, retry queue, or multi-replica database is exercised.
 - Event routing depends on the application's `match` callback. The SDK cannot infer application-specific tenant ownership from arbitrary event payloads.
 - This lane does not prove cross-tenant exposure, production exploitability, prevalence, or exactly-once delivery.
@@ -99,7 +121,7 @@ The evidence manifest records the exact upstream commit, relevant source-file SH
 ## Next validation gates
 
 1. Run the same principal contract against a local, real OIDC/OAuth provider and production-style host middleware, with test users and tenants.
-2. Add a durable TaskStore and WebhookSubscriptionStore test lane with independent processes.
-3. Test real task completion, cancellation races, elicitation/input updates, expiry, webhook retries, secret rotation, termination, stale event replay, and recipient-side rejection of an in-flight delivery.
+2. Replace the test-only SQLite Tasks adapter with a production-reviewed store contract: durable worker leases, heartbeats, fencing tokens, crash recovery, server-managed principal-key rotation and a defined secret/context retention policy; add multi-host validation against a database with documented transaction guarantees.
+3. Extend the worker probes to cover process termination at every state transition, cancel-versus-complete races, retryable task execution, stale worker fencing, partial elicitation updates, expiry cleanup, webhook retries, secret rotation, stale event replay, and recipient-side rejection of an in-flight delivery.
 4. Add an independent maintainer review and compare relevant cases with official MCP conformance coverage.
 5. Only then consider broader claims about real deployment behavior.
