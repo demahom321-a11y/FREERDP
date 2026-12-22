@@ -207,3 +207,8 @@ The oracle excludes credential material and token-lifetime metadata from the aut
 
 A host-keyed HMAC of the configured canonical dimensions can feed the authorization fingerprint in ContextBinding. Raw identity facts are not written to evidence output. Server identity, protocol revision, and tool-catalog fingerprints remain separate ContextBinding dimensions so that authorization, server, protocol, and catalog changes are not conflated.
 
+
+
+## Boundary Trace evidence model
+
+The experimental Boundary Trace links the authorization-context fingerprint, server identity, negotiated protocol revision, tool-catalog and optional tool-schema fingerprints to an opaque request ID, MCP method, transport, optional tool name, and optional request fingerprint. It records ordered cache/gateway, server-authorization, and final-recipient decisions. Its parser is allowlisted, bounded to three observations and 32 KiB, and rejects duplicate JSON keys or unexpected fields. It contains no token, raw claim, request parameter, prompt, or result body. `DELIVERED` requires an explicit allow at every stage; any denial is `DENIED`; missing or unknown observations are `INDETERMINATE`. Producers remain trusted inputs: the model does not instrument or authenticate them.
