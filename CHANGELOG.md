@@ -5,10 +5,13 @@
 - Added offline import of complete multi-page tools/list wire captures with request/response correlation, cursor-chain validation, duplicate-tool detection, bounded bundle loading, and per-page SHA-256 evidence.
 - Added an experimental Context Transition Assurance evidence verifier and a source-pinned TypeScript SDK reconnect/cache-generation probe with an eight-case matrix and two controls.
 - Added an experimental in-memory Context Epoch Fence reference model with monotonic binding epochs, ABA-resistant operation leases, atomic local cache/delivery commits, and adversarial unit tests.
-- Added the optional `mcp-adapter` extra pinned to official MCP Python SDK 2.4.0, domain-separated HMAC context fingerprints, and a fail-closed `ContextFencedMCPClient` for `tools/call` and `tools/list`.
+- Added the optional `mcp-adapter` extra pinned to the latest PyPI MCP Python SDK 2.4.0, domain-separated HMAC context fingerprints, and a fail-closed `ContextFencedMCPClient` for `tools/call` and `tools/list`.
 - Added an experimental SQLite-backed same-host multi-process Epoch authority and an opaque-reference delivery-intent queue with stale-epoch discard, ambiguous-dispatch suppression, and conservative stuck-dispatch reconciliation to `unknown`.
 - Added a Streamable HTTP integration lane for stale in-flight response suppression, atomically ordered request-dispatch permits, MRTR callback transitions, cache bypass prevention, and blind mutating-retry suppression.
 - Added an async ContextBoundDeliveryDispatcher with a renewable per-fence dispatch gate that blocks context transitions during awaited result sends and classifies lease-loss or ambiguous sends as unknown.
+- Added `InvocationEpochMailbox`, a bounded process-local recipient mailbox that validates invocation ID and epoch against the durable SQLite delivery record at publication and consumption, waits for an explicit settled-`sent` notification, and rejects unknown/discarded outcomes, with a Starlette ASGI integration test.
+- Added a source-based CI compatibility lane for MCP Python SDK 2.4.1 at its exact upstream commit while retaining the installable PyPI pin at 2.4.0 until the 2.4.1 distribution is published.
+- Pinned the TypeScript cache probe to the exact SDK 2.6.0 release-tag commit.
 - Expanded the project documentation with an explicit repository-provenance timeline, separate offline and network-capable component boundaries, experimental delivery guarantees, and clearer security and claim-integrity policies.
 - Updated contributor guidance, citation metadata, package description, and roadmap status to match the current alpha implementation without implying prior MCP development or production adoption.
 

@@ -25,7 +25,7 @@ MCP Release Check is an early Alpha. This roadmap is an engineering plan, not a 
 - [x] Define a bounded context-transition evidence bundle and offline verifier.
 - [x] Add an eight-case TypeScript SDK reconnect/cache-generation probe with fresh-write and explicit-invalidation controls.
 - [ ] Reproduce the behavior through an end-to-end Streamable HTTP client connection.
-- [x] Add an optional Python SDK adapter pinned to MCP SDK 2.4.0; disable SDK cache while middleware is the enforcement point.
+- [x] Add the optional Python SDK adapter with a fail-closed allowlist for 2.4.0/2.4.1; keep the installable PyPI extra on 2.4.0 until 2.4.1 is published, and validate the exact 2.4.1 source tag in CI. Disable SDK cache while middleware is the enforcement point.
 - [x] Bind host-supplied HMAC context fingerprints into each in-flight operation lease; keep token parsing and policy derivation outside the adapter.
 - [ ] Compare results with official SDK regression coverage and upstream maintainer feedback before claiming a general security issue.
 
@@ -33,13 +33,14 @@ This lane is experimental and does not change the existing snapshot comparator's
 - [x] Add an in-memory Context Epoch Fence reference model for authorization, server, protocol, and tool-catalog transitions; test ABA, stale cache/delivery release, and atomic local commit.
 - [x] Add a durable same-host multi-process SQLite fence authority and opaque-reference delivery-intent queue.
 - [x] Add an experimental `ContextBoundDeliveryDispatcher` that consumes the durable queue, renews a per-fence gate during awaited sends, blocks concurrent context transitions, and classifies ambiguous sends as `unknown`.
-- [ ] Integrate the dispatcher into a concrete host framework and enforce invocation ID plus epoch at the final recipient/mailbox result-exposure boundary.
+- [x] Add an experimental Starlette ASGI recipient mailbox that validates invocation ID and epoch at publication and consumption against the same SQLite authority; tests use synthetic trusted-context middleware, not a production identity provider.
+- [ ] Validate invocation-context derivation and epoch transitions with a real authorization provider and production host middleware.
 - [ ] Add a multi-host fence authority backed by a service with documented linearizable transactions.
 - [x] Add a pinned Python SDK client adapter and local Streamable HTTP integration tests for pre-dispatch and in-flight response fencing.
 - [ ] Validate the provisional SDK middleware integration against independent SDK releases and a real authorization provider.
 - [x] Treat stale mutating outcomes as unknown and block a second ambiguous send; require caller reconciliation, never blind retry.
 
-The pinned SDK coordinator probe runs as a required CI job alongside the Python matrix and Inspector end-to-end checks.
+The pinned TypeScript SDK coordinator probe runs as a CI job alongside the Python matrix and Inspector end-to-end checks. The Python adapter lane separately validates the 2.4.1 upstream source tag; PyPI distribution pinning remains gated on publication of that version.
 
 ## 0.2: make the evidence reproducible
 

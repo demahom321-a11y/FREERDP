@@ -83,7 +83,7 @@ The repository provides `ContextBoundDeliveryDispatcher` as an explicit host-sid
     )
     outcome = await dispatcher.deliver_next(worker_id="worker-2")
 
-The dispatcher returns one of `empty`, `busy`, `discarded`, `sent`, or `unknown`. A `busy` result means another active delivery gate is holding this fence. The host must schedule another attempt after the active send settles; it must not change identity to bypass the gate. The host send callback must verify/route to the invocation named by `invocation_id` and preserve the `epoch` for the final mailbox check.
+The dispatcher returns one of `empty`, `busy`, `discarded`, `sent`, or `unknown`. A `busy` result means another active delivery gate is holding this fence. The host must schedule another attempt after the active send settles; it must not change identity to bypass the gate. The host send callback must route to the mailbox named by `invocation_id` and preserve the `epoch` for the recipient gate.
 
 For specialized integrations, the lower-level `claim_delivery`, `begin_delivery`, `renew_delivery_dispatch`, and `finish_delivery` methods remain available. Such integrations must preserve the same claim-token checks, gate-renewal behavior, unknown-on-ambiguity policy, and final recipient boundary. Do not issue a raw socket write after merely calling `begin_delivery` and then assume the database can retract it.
 
@@ -93,7 +93,7 @@ enqueue_delivery atomically checks the operation lease and inserts an intent. cl
 
 If the gate expires, the sender is cancelled, the heartbeat loses the lease, or the send result is ambiguous, the intent becomes `unknown`. Unknown items are never automatically replayed. The age threshold or lease expiry indicates ambiguity, not proof that no bytes were sent. A late worker cannot settle an expired gate as `sent`.
 
-This is stronger than a one-time preflight decision, but it does not make an external socket write part of the SQLite transaction. The host callback must await the actual write and route using the invocation ID and epoch. The recipient mailbox must still enforce those values at the final result-exposure boundary. That recipient-side check is not supplied automatically by this queue or dispatcher. A host must handle `ActiveDeliveryGateError` and must not activate the next identity until the send has settled or the expired gate has been reconciled.
+This is stronger than a one-time preflight decision, but it does not make an external socket write part of the SQLite transaction. The host callback must await the actual write and route using the invocation ID and epoch. The repository now provides `InvocationEpochMailbox` for a process-local final recipient. It binds a mailbox to the invocation ID and epoch from trusted request middleware, validates the exact delivery record and live dispatch gate before publication, waits for the dispatcher owner to report the settled delivery outcome, and accepts only `sent`. It validates the epoch again at the actual consume boundary before returning the result to request code. For `unknown` or `discarded`, the mailbox rejects the payload. The consume check is the recipient-side release linearization point: after receiving the value, host code must not transfer it to a different principal or invocation. For cross-process brokers or external egress, implement the same check at the actual consumer boundary; this in-memory queue is not a distributed mailbox. A host must handle `ActiveDeliveryGateError` and must not activate the next identity until the send has settled or the expired gate has been reconciled.
 
 ## Crash and retry policy
 
@@ -108,12 +108,12 @@ This is stronger than a one-time preflight decision, but it does not make an ext
 
 - SQLite calls are synchronous and short, but they can block the caller while another process holds a write transaction. The async dispatcher performs network I/O outside the SQLite transaction while the renewable dispatch gate remains active.
 - Lease and delivery history is durable and currently has no automatic retention/pruning job. Operators must plan a reviewed retention policy before using this for long-lived, high-volume workloads.
-- The client adapter's middleware API is provisional and remains pinned to MCP Python SDK 2.4.0.
+- The client adapter's middleware API is provisional. The installable optional extra remains on PyPI SDK 2.4.0; CI also runs the adapter against the exact upstream 2.4.1 source tag before its PyPI publication.
 - The delivery dispatcher is a host integration primitive. Its safety depends on a correct protected payload resolver, a truly awaited send callback, reliable local SQLite locking, and recipient-side invocation/epoch validation.
-- This integration does not authenticate OAuth, derive trusted identity claims, revoke a remote token, roll back a server-side effect, or prove that a stale operation did not execute remotely.
+- This integration does not authenticate OAuth, derive trusted identity claims, revoke a remote token, roll back a server-side effect, or prove that a stale operation did not execute remotely. The example recipient mailbox assumes its invocation ID and epoch were installed by trusted host middleware.
 
 ## Evidence scope
 
-The test suite exercises concurrent processes contending for operation IDs, concurrent epoch transitions, transaction ordering between commit and transition, stale delivery discard, claim expiry, and a real local Streamable HTTP client using two independent SQLite fence instances against the same database file.
+The test suite exercises concurrent processes contending for operation IDs, concurrent epoch transitions, transaction ordering between commit and transition, stale delivery discard, claim expiry, a local Streamable HTTP client using two independent SQLite fence instances against the same database file, and a Starlette ASGI recipient mailbox using synthetic trusted-context middleware.
 
 These are reproducible same-host tests. They do not establish multi-host correctness, public-server prevalence, production authorization isolation, or a confirmed cross-tenant vulnerability.

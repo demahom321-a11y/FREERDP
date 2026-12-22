@@ -24,7 +24,7 @@ from mcp_types import INVALID_REQUEST, ErrorData
 from .context_fence import ContextEpochFence, FenceDecision, OperationLease
 
 T = TypeVar("T")
-SDK_VERSION = "2.4.0"
+SUPPORTED_SDK_VERSIONS = frozenset({"2.4.0", "2.4.1"})
 
 
 class OperationEffect(StrEnum):
@@ -105,8 +105,11 @@ class ContextFencedMCPClient:
             actual = version("mcp")
         except PackageNotFoundError as exc:
             raise RuntimeError("Install the mcp-adapter extra first.") from exc
-        if actual != SDK_VERSION:
-            raise RuntimeError(f"Requires mcp=={SDK_VERSION}; found {actual}.")
+        if actual not in SUPPORTED_SDK_VERSIONS:
+            supported = ", ".join(sorted(SUPPORTED_SDK_VERSIONS))
+            raise RuntimeError(
+                f"Requires a reviewed mcp SDK version ({supported}); found {actual}."
+            )
         if getattr(client, "_entered", False):
             raise ValueError("Wrap the official Client before entering it.")
         if not hasattr(client, "middleware") or not hasattr(client, "cache"):
