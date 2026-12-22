@@ -34,12 +34,27 @@ TEST_CASES = (
 )
 
 LIMITATIONS = (
-    "Keycloak runs locally in an ephemeral GitHub Actions container using start-dev; this is test-only and not a production deployment profile",
+    (
+        "Keycloak runs locally in an ephemeral GitHub Actions container using start-dev; "
+        "this is test-only and not a production deployment profile"
+    ),
     "test users, client secrets, and passwords are synthetic fixtures and must never be reused",
-    "the verifier is test-only reference host middleware, not a supported production authentication package",
-    "host policy epoch state is an in-memory test registry; no production policy database or revocation service is integrated",
-    "the Keycloak JWTs are real signed tokens from the ephemeral test issuer, but no external or customer identity provider is contacted",
-    "the SQLite fence and mailbox are same-host test components; no multi-host or multi-region consistency is established",
+    (
+        "the verifier is test-only reference host middleware, not a supported production "
+        "authentication package"
+    ),
+    (
+        "host policy epoch state is an in-memory test registry; no production policy database "
+        "or revocation service is integrated"
+    ),
+    (
+        "the Keycloak JWTs are real signed tokens from the ephemeral test issuer, but no "
+        "external or customer identity provider is contacted"
+    ),
+    (
+        "the SQLite fence and mailbox are same-host test components; no multi-host or "
+        "multi-region consistency is established"
+    ),
     "no cross-tenant vulnerability, exploitability, prevalence, or exactly-once delivery is claimed",
 )
 
