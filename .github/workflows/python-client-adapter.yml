@@ -93,6 +93,9 @@ jobs:
               )
           PY
 
+      - name: Remove upstream source checkout before linting this repository
+        run: rm -rf vendor/python-sdk
+
       - name: Ruff lint
         run: ruff check .
 
