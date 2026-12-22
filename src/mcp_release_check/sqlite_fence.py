@@ -1096,7 +1096,6 @@ class SQLiteContextEpochFence(ContextEpochFence):
             ).fetchone()
             return None if row is None else str(row["status"])
 
-
     @staticmethod
     def _validate_recipient_scope(invocation_id: str, epoch: int) -> None:
         if (
