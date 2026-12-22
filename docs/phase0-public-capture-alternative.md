@@ -74,4 +74,4 @@ Reference: [MCP 2026-07-28 architecture and notification flow](https://modelcont
 - [x] Local DeerFlow root-mechanism replay retained; 3/3 tests passed.
 - [ ] If a public operator later grants written authorization, Path A may be run as additional external deployment evidence, but it is not required by the accepted alternative.
 
-Until Path B's independent replay is completed or Path A is executed under written authorization, gate 7 remains **OPEN**.
+The Path B acceptance criteria above are met by the pinned Mistral Vibe and DeerFlow evidence, their source audits, and the retained local synthetic reproducer. Stage 7's technical-reproducibility gate is therefore **COMPLETE via Path B**. Path A remains optional additional evidence and may be used only after written operator authorization. Phase 0 itself remains **OPEN / NOT GO** because the separate two-team human engineering review and final release-security gates are still outstanding.
