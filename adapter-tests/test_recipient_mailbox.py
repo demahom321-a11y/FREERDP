@@ -211,3 +211,30 @@ async def test_busy_dispatch_does_not_release_or_strand_the_request(tmp_path):
         await mailbox.receive()
 
     assert caught.value.settlement == "busy"
+
+
+@pytest.mark.anyio
+async def test_mailbox_withholds_published_payload_when_dispatch_is_ambiguous(tmp_path):
+    fence = SQLiteContextEpochFence(tmp_path / "ambiguous-recipient.sqlite3", binding())
+    invocation_id = "invoke-ambiguous"
+    enqueue(fence, invocation_id)
+    mailbox = InvocationEpochMailbox(fence, invocation_id=invocation_id, epoch=1)
+
+    async def resolve(payload_ref: str) -> str:
+        return f"resolved:{payload_ref}"
+
+    async def send(result_invocation: str, result_epoch: int, payload: Any) -> None:
+        mailbox.publish(result_invocation, result_epoch, payload)
+        raise RuntimeError("transport outcome is ambiguous after publication")
+
+    dispatcher = ContextBoundDeliveryDispatcher(fence, resolve_payload=resolve, send=send)
+    outcome = await dispatcher.deliver_next("ambiguous-worker")
+
+    assert outcome.status == "unknown"
+    assert outcome.invocation_id == invocation_id
+    mailbox.settle(outcome.status)
+
+    with pytest.raises(RecipientDeliveryNotSent) as caught:
+        await mailbox.receive()
+
+    assert caught.value.settlement == "unknown"
