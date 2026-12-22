@@ -38,6 +38,7 @@ mcp-release-check = "mcp_release_check.cli:main"
 packages = ["src/mcp_release_check"]
 
 [tool.pytest.ini_options]
+pythonpath = ["."]
 testpaths = ["tests"]
 addopts = "-ra"
 
