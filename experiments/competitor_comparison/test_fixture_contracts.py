@@ -171,4 +171,3 @@ def test_comparison_fixture_server_only_accepts_loopback_bind_addresses() -> Non
     assert _is_loopback_host("::") is False
     assert _is_loopback_host("localhost") is False
     assert _is_loopback_host("192.0.2.10") is False
-
