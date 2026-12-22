@@ -12,7 +12,11 @@ from starlette.routing import Route
 
 from mcp_release_check.context_fence import ContextBinding
 from mcp_release_check.delivery import ContextBoundDeliveryDispatcher
-from mcp_release_check.recipient_mailbox import InvocationEpochMailbox, RecipientResultRejected
+from mcp_release_check.recipient_mailbox import (
+    InvocationEpochMailbox,
+    RecipientDeliveryNotSent,
+    RecipientResultRejected,
+)
 from mcp_release_check.sqlite_fence import ActiveDeliveryGateError, SQLiteContextEpochFence
 
 
@@ -150,6 +154,8 @@ async def test_mailbox_rejects_a_result_for_a_different_invocation(tmp_path):
     fence.finish_delivery(intent, outcome="unknown")
     mailbox.settle("unknown")
     assert fence.delivery_status(intent.delivery_id) == "unknown"
+    with pytest.raises(RecipientDeliveryNotSent):
+        await mailbox.receive()
 
 
 @pytest.mark.anyio
