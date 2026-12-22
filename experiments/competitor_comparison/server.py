@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import ipaddress
 from typing import Any
 
 import uvicorn
@@ -325,11 +326,21 @@ async def _serve(host: str, port: int) -> None:
         await uvicorn.Server(config).serve()
 
 
+def _is_loopback_host(host: str) -> bool:
+    """Only permit loopback binds for this synthetic, fixed-token test fixture."""
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
+    if not _is_loopback_host(args.host):
+        parser.error("the synthetic Phase 0 fixture may only bind to a loopback address")
     asyncio.run(_serve(args.host, args.port))
 
 
