@@ -102,7 +102,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      MCPRC_SOURCE_COMMIT: be37b5cdb5842d3ba256162956489f1fdc06ab3a
+      MCPRC_SOURCE_COMMIT: fae78de4b96fac9a5999e8dbbaf089750e60461f
       MCPRC_WORKSPACE_ROOT: ${{ github.workspace }}
       MCPRC_UPSTREAM_ROOT: ${{ github.workspace }}/vendor/typescript-sdk
       MCPRC_EVIDENCE_OUT: ${{ github.workspace }}/.context-transition-evidence/context-transition-run.json
@@ -119,7 +119,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: modelcontextprotocol/typescript-sdk
-          ref: be37b5cdb5842d3ba256162956489f1fdc06ab3a
+          ref: fae78de4b96fac9a5999e8dbbaf089750e60461f
           path: vendor/typescript-sdk
           persist-credentials: false
 
