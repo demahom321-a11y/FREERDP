@@ -25,7 +25,7 @@ MCP Release Check is an early Alpha. This roadmap is an engineering plan, not a 
 - [x] Define a bounded context-transition evidence bundle and offline verifier.
 - [x] Add an eight-case TypeScript SDK reconnect/cache-generation probe with fresh-write and explicit-invalidation controls.
 - [ ] Reproduce the behavior through an end-to-end Streamable HTTP client connection.
-- [x] Add an optional Python SDK adapter pinned to MCP SDK 2.4.0; disable SDK cache while middleware is the enforcement point.
+- [x] Add an optional Python SDK adapter pinned to MCP SDK 2.4.1; disable SDK cache while middleware is the enforcement point.
 - [x] Bind host-supplied HMAC context fingerprints into each in-flight operation lease; keep token parsing and policy derivation outside the adapter.
 - [ ] Compare results with official SDK regression coverage and upstream maintainer feedback before claiming a general security issue.
 
