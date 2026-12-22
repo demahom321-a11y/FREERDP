@@ -5,7 +5,7 @@
  * an in-memory store and a recording sender. AuthInfo is supplied as a
  * synthetic trusted-host fixture; no real identity provider is contacted.
  */
-import { createHash } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 
 import type { AuthInfo, ServerContext } from '@modelcontextprotocol/core-internal';
 import { generateWebhookSecret, parseWebhookSecret, verifyWebhookSignature } from '@modelcontextprotocol/core-internal/ext/events';
@@ -35,6 +35,7 @@ const contextA: TrustedContextFixture = {
 };
 
 const CALLBACK = 'https://hooks.example.test/mcp';
+const TEST_CONTEXT_HMAC_KEY = Buffer.from('mcp-context-lifecycle-test-key-2026-12-22');
 function authInfo(context: TrustedContextFixture): AuthInfo {
     return {
         token: 'synthetic-fixture-only-not-a-credential',
@@ -76,7 +77,7 @@ function principalForClaims(identity: AuthInfo): string {
         [...new Set(identity.scopes)].sort(),
         policyEpoch
     ]);
-    return createHash('sha256').update(canonical, 'utf8').digest('hex');
+    return createHmac('sha256', TEST_CONTEXT_HMAC_KEY).update(canonical, 'utf8').digest('hex');
 }
 
 const getPrincipal: NonNullable<EventsOptions['getPrincipal']> = (ctx: ServerContext) => {
