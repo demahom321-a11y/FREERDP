@@ -1,4 +1,4 @@
-# Phase 0: independently validated MCP cache lifecycle use cases
+# Phase 0: independent MCP cache lifecycle use-case evidence
 
 **Evidence snapshot:** 2026-12-22  
 **Phase 0 status:** OPEN / NOT GO.
