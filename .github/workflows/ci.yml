@@ -96,3 +96,100 @@ jobs:
           path: ${{ runner.temp }}/mcp-release-check-e2e-evidence/
           if-no-files-found: error
           retention-days: 30
+
+  context-transition-assurance:
+    name: Context transition assurance (pinned TypeScript SDK)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      MCPRC_SOURCE_COMMIT: be37b5cdb5842d3ba256162956489f1fdc06ab3a
+      MCPRC_WORKSPACE_ROOT: ${{ github.workspace }}
+      MCPRC_UPSTREAM_ROOT: ${{ github.workspace }}/vendor/typescript-sdk
+      MCPRC_EVIDENCE_OUT: ${{ github.workspace }}/.context-transition-evidence/context-transition-run.json
+      MCPRC_SDK_SOURCE_PATH: vendor/typescript-sdk/packages/client/src/client/responseCache.ts
+      MCPRC_HARNESS_PATH: experiments/context-transition-lab/ts-sdk-response-cache.test.ts
+
+    steps:
+      - name: Check out MCP Release Check
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out pinned official TypeScript SDK source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: modelcontextprotocol/typescript-sdk
+          ref: be37b5cdb5842d3ba256162956489f1fdc06ab3a
+          path: vendor/typescript-sdk
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.22.1"
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned pnpm
+        run: npm install --global pnpm@10.26.1
+
+      - name: Install the pinned SDK workspace
+        working-directory: vendor/typescript-sdk
+        run: pnpm install --frozen-lockfile
+
+      - name: Add the external regression probe to the SDK test workspace
+        run: |
+          set -euo pipefail
+          mkdir -p vendor/typescript-sdk/packages/client/test/client
+          cp experiments/context-transition-lab/ts-sdk-response-cache.test.ts \
+            vendor/typescript-sdk/packages/client/test/client/contextTransitionAssurance.external.test.ts
+
+      - name: Run the SDK coordinator probe
+        working-directory: vendor/typescript-sdk
+        run: pnpm --filter @modelcontextprotocol/client test -- test/client/contextTransitionAssurance.external.test.ts
+
+      - name: Install MCP Release Check
+        run: python -m pip install .
+
+      - name: Verify the emitted evidence and retain the result
+        env:
+          MCPRC_REPORT_OUT: ${{ runner.temp }}/context-transition-verdict.json
+        run: |
+          set -euo pipefail
+          set +e
+          mcp-release-check verify-context-transition \
+            "$MCPRC_EVIDENCE_OUT" \
+            --source-root "$GITHUB_WORKSPACE" \
+            --format json \
+            --output "$MCPRC_REPORT_OUT"
+          status=$?
+          set -e
+          if [ "$status" -gt 1 ]; then
+            echo "Evidence verification failed or was indeterminate (exit $status)." >&2
+            exit "$status"
+          fi
+          python - "$MCPRC_REPORT_OUT" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          print(f"Context transition status: {report['status']}")
+          print(f"Source provenance: {report['provenance_status']}")
+          if report["status"] == "INDETERMINATE":
+              raise SystemExit("The context-transition experiment is incomplete.")
+          PY
+
+      - name: Upload source-pinned run and verdict
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: context-transition-assurance-${{ github.sha }}
+          path: |
+            ${{ github.workspace }}/.context-transition-evidence/context-transition-run.json
+            ${{ runner.temp }}/context-transition-verdict.json
+          if-no-files-found: warn
+          retention-days: 30

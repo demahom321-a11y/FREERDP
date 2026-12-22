@@ -20,6 +20,23 @@ MCP Release Check is an early Alpha. This roadmap is an engineering plan, not a 
 - [x] Run a pinned mcpward 1.3.0 comparison on the deterministic local fixture; result and limits are documented in benchmark-protocol.md.
 - [ ] Reproduce the comparison on a public third-party MCP server with an independently reviewed capture.
 
+## Experimental research lane: context transitions
+
+- [x] Define a bounded context-transition evidence bundle and offline verifier.
+- [x] Add an eight-case TypeScript SDK reconnect/cache-generation probe with fresh-write and explicit-invalidation controls.
+- [ ] Reproduce the behavior through an end-to-end Streamable HTTP client connection.
+- [ ] Add a Python SDK adapter using the documented cache partition and invalidation interfaces.
+- [ ] Test semantic authorization-context transitions (issuer, tenant, effective permissions and policy version) without storing tokens or raw claims.
+- [ ] Compare results with official SDK regression coverage and upstream maintainer feedback before claiming a general security issue.
+
+This lane is experimental and does not change the existing snapshot comparator's release verdict. Coordinator-level cache observations are not automatically classified as cross-principal disclosure.
+- [x] Add an in-memory Context Epoch Fence reference model for authorization, server, protocol, and tool-catalog transitions; test ABA, stale cache/delivery release, and atomic local commit.
+- [ ] Add a durable, multi-worker fence authority and invocation-bound delivery queue.
+- [ ] Integrate with a real MCP client adapter and prove that authorization transitions fence in-flight responses through the transport boundary.
+- [ ] Define safe stale-result handling for mutating tools (unknown outcome, no blind retry, reconciliation).
+
+The pinned SDK coordinator probe runs as a required CI job alongside the Python matrix and Inspector end-to-end checks.
+
 ## 0.2: make the evidence reproducible
 
 - [ ] Define a signed or externally archived capture bundle format; never store credentials.

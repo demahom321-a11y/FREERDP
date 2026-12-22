@@ -97,3 +97,55 @@ These requests are advisory collection instructions, not automated actions. The 
 - JSON Schema Draft 2020-12 is validated through the established jsonschema library.
 - External schema references are rejected; local JSON Pointer and anchor references must resolve.
 - No subprocesses, tool execution, sockets or automatic network lookups are part of the analyzer or Inspector importer. The separate Inspector CLI collection step is operator-run and outside this process.
+
+## Experimental context-transition evidence
+
+The optional context-transition lane is separate from the snapshot comparison pipeline:
+
+    Pinned SDK source + external regression harness
+                    |
+          Local in-memory scenario matrix
+                    |
+       Source/harness hashes + observations
+                    |
+      Bounded context-transition JSON bundle
+                    |
+        Offline schema/provenance verifier
+                    |
+       OBSERVED_VIOLATION / NO_VIOLATION_OBSERVED
+                    / INDETERMINATE
+
+The first scenario tests whether a response-cache write captured before resetForReconnect() can still be accepted after reset. The matrix varies cache scope, server identity continuity, and whether a fresh value has already been written. A fresh-write control and an explicit-invalidation control are mandatory; missing matrix cases or failed controls produce INDETERMINATE, never a green result.
+
+The verifier recomputes source hashes only when --source-root is supplied. Otherwise it records that hashes were declared but not recomputed. The run schema rejects undeclared fields and does not permit access tokens, raw authorization claims, or request payloads.
+
+This experiment deliberately tests an internal SDK coordinator. It does not connect to a production server, implement a cache, prove an application-level authorization failure, or infer that a stale cache value was exposed to another principal. A full transport and application-authorization reproduction remains a roadmap item.
+
+
+## Experimental Context Epoch Fence reference model
+
+The fence is a separate integration-layer reference module. Trusted middleware creates a non-secret binding from authorization-context, server-identity, negotiated-protocol, and tool-catalog fingerprints. Every outbound operation captures a lease at the current monotonic epoch. A binding transition advances the epoch; the final local cache-write and result-delivery enqueue must pass an atomic commit_if_current operation.
+
+    Trusted auth / server / catalog middleware
+                      |
+               ContextBinding
+                      |
+                ContextEpochFence
+                      |
+               begin_operation
+                      |
+               OperationLease
+                      |
+                MCP request
+                      |
+               response arrives
+                      |
+           +----------+----------+
+           |                     |
+       cache write          result delivery
+           |                     |
+           +---- commit_if_current
+                      |
+               allow / discard
+
+The in-memory reference model demonstrates ABA resistance and serializes the check with the synchronous local commit callback. It is not a transport adapter: request-dispatch preflight does not make a later network send atomic with a context transition. Multi-worker deployments require a shared durable epoch/fence authority. A stale mutating operation must become outcome-unknown and be reconciled; the fence does not retry or undo remote effects. See [Context Epoch Fence](context-epoch-fence.md).
