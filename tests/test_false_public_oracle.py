@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import json
+
 import pytest
+
 from experiments.false_public_lab import (
     CacheObservation,
     SharedCacheSimulator,
