@@ -199,9 +199,7 @@ class ContextEquivalenceOracle:
         The function refuses incomplete contexts rather than fingerprinting
         missing facts as if they were known empty values.
         """
-        missing = tuple(
-            name for name in self.policy.dimensions if getattr(context, name) is None
-        )
+        missing = tuple(name for name in self.policy.dimensions if getattr(context, name) is None)
         if missing:
             raise ValueError(
                 "cannot fingerprint an incomplete authorization context; missing: "
