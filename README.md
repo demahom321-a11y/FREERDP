@@ -112,6 +112,14 @@ An optional `mcp-adapter` extra pins the latest PyPI MCP Python SDK 2.4.0. The a
 
 The adapter supports both the process-local in-memory fence and an experimental SQLite epoch authority for multiple processes on one host. `ContextBoundDeliveryDispatcher` consumes the durable queue, while `InvocationEpochMailbox` binds final request-side publication and consumption to the exact invocation ID and epoch. The mailbox is process-local and requires the host to create it from trusted middleware-derived request context; it does not validate OAuth credentials or replace authorization middleware. This is a research integration against the SDK's provisional middleware API, not a production policy gateway or multi-host fence. It does not prove a remote operation was rolled back or guarantee that a server's catalog remained immutable across pages. See the [Python client adapter guide](docs/python-client-adapter.md) for the threat model, setup, and limits.
 
+## Experimental authorization context equivalence
+
+The Context Equivalence Oracle compares facts projected by trusted host middleware. It distinguishes a credential refresh from an actual change to effective authorization: the same issuer, subject, OAuth client, resource audiences, tenant, scopes, roles, and policy revision can remain equivalent after token rotation, while a permission reduction or policy-revision change is different.
+
+Its three outcomes are `EQUIVALENT`, `DIFFERENT`, and `INDETERMINATE`. Missing facts are not treated as explicitly empty values. The oracle can produce a domain-separated, host-keyed HMAC fingerprint for the authorization context, without placing raw claims or credential material in evidence output.
+
+The comparator does not authenticate tokens or make authorization decisions. Hosts must supply verified facts and an authoritative policy revision; equivalence is only defined over the dimensions selected by the configured policy. The OIDC experiment uses a local ephemeral Keycloak issuer to validate this boundary with signed tokens. See the [Context Equivalence Oracle design and limits](docs/context-equivalence-oracle.md).
+
 ## Consumer profiles
 
 A consumer profile can identify required tools and provide concrete input examples:
