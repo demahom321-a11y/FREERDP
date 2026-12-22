@@ -46,6 +46,7 @@ TEST_CASES = (
     "tasks.full_context_binding_rejects_foreign_and_aba_contexts_and_host_revokes_workers",
     "tasks.foreign_input_response_injection_is_denied_until_owner_answers",
     "tasks.missing_trusted_principal_fails_closed",
+    "events.poll_lease_principal_isolation",
     "events.principal_partition_and_match_routing",
     "events.policy_epoch_blocks_foreign_unsubscribe",
     "events.live_match_reauthorization_blocks_stale_epoch",
