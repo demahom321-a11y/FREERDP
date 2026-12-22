@@ -163,6 +163,7 @@ def test_authenticated_fixture_requires_a_verified_subject() -> None:
 
     asyncio.run(exercise())
 
+
 def test_comparison_fixture_server_only_accepts_loopback_bind_addresses() -> None:
     assert _is_loopback_host("127.0.0.1") is True
     assert _is_loopback_host("::1") is True
