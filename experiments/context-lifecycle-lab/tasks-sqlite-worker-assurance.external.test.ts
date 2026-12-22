@@ -286,7 +286,8 @@ describe('SQLite TaskStore independent-worker assurance', () => {
                 'The test does not establish multi-host or network-filesystem consistency.'
             ]
         };
-        writeFileSync(outputPath, JSON.stringify(evidence, null, 2) + '\\n', {
+        mkdirSync(dirname(outputPath), { recursive: true });
+        writeFileSync(outputPath, JSON.stringify(evidence, null, 2) + String.fromCharCode(10), {
             encoding: 'utf8',
             mode: 0o600
         });
