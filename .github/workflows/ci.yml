@@ -98,7 +98,7 @@ jobs:
           retention-days: 30
 
   python-sdk-cache-adapter:
-    name: Python SDK cache adapter (pinned 2.4.1)
+    name: Python SDK cache adapter (pinned 2.4.0)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -117,7 +117,7 @@ jobs:
         run: python -m pip install -e ".[dev]"
 
       - name: Install pinned official MCP Python SDK
-        run: python -m pip install "mcp==2.4.1"
+        run: python -m pip install "mcp==2.4.0"
 
       - name: Lint the adapter and integration tests
         run: ruff check experiments/false_public_lab tests/integration/test_python_sdk_cache_adapter.py
