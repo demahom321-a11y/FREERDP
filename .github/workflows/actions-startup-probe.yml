@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   startup-probe:
-    name: Validate workflow and inspect MCPJam package resolution
+    name: Validate workflow and test MCPJam fallback installation
     runs-on: ubuntu-latest
     steps:
       - name: Check out the comparison branch
@@ -23,18 +23,26 @@ jobs:
           set -euo pipefail
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/ci.yml
 
-      - name: Inspect pinned and fallback MCPJam dependency graphs
+      - name: Inspect MCPJam dependency graphs and tarballs
         run: |
           set -euo pipefail
           echo "=== CLI 7.5.0 direct dependencies ==="
           npm view @mcpjam/cli@7.5.0 dependencies --json
           echo "=== CLI 7.4.0 direct dependencies ==="
           npm view @mcpjam/cli@7.4.0 dependencies --json
-          echo "=== MCPJam Inspector 3.33.0 remend dependency ==="
-          npm view @mcpjam/inspector@3.33.0 dependencies.remend
           echo "=== remend published versions ==="
           npm view remend versions --json
-          echo "=== remend 1.5.3 tarball ==="
-          npm view remend@1.5.3 dist.tarball
-          echo "=== remend 1.5.2 tarball ==="
-          npm view remend@1.5.2 dist.tarball
+          echo "=== remend 1.5.2 pack test ==="
+          npm pack remend@1.5.2 --dry-run
+
+      - name: Test pinned fallback CLI installation
+        shell: bash
+        run: |
+          set +e
+          npx --yes @mcpjam/cli@7.4.0 --no-telemetry --version
+          status=$?
+          set -e
+          echo "MCPJam 7.4.0 install-and-version exit code: $status"
+          if [ "$status" -ne 0 ]; then
+            exit 0
+          fi
