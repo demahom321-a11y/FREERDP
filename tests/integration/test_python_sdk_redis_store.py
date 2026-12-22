@@ -274,3 +274,45 @@ async def test_redis_malformed_entry_degrades_to_miss_and_is_removed(redis_url: 
     finally:
         await store.clear()
         await client.aclose()
+
+@pytest.mark.anyio
+async def test_notification_on_one_client_does_not_fence_another_clients_inflight_write(
+    redis_url: str,
+) -> None:
+    """Characterize the SDK's per-client generation boundary over a shared store."""
+    writer_client = Redis.from_url(redis_url)
+    invalidator_client = Redis.from_url(redis_url)
+    prefix = f"phase0-cross-client-generation:{uuid4().hex}"
+    writer_store = RedisResponseCacheStore(writer_client, prefix=prefix)
+    invalidator_store = RedisResponseCacheStore(invalidator_client, prefix=prefix)
+    writer = _cache(writer_store, principal="verified-tenant-a", share_public=True)
+    invalidator = _cache(
+        invalidator_store,
+        principal="verified-tenant-b",
+        share_public=True,
+    )
+
+    try:
+        # Client A starts a request and records generation 0 in its own coordinator.
+        generation = writer.capture("tools/list", "")
+
+        # Client B receives a notification and deletes the shared Redis key.
+        # It has no local generation entry for A's in-flight request.
+        await invalidator.evict_for_notification(ToolListChangedNotification())
+
+        # A's local generation is still 0, so its late response can repopulate Redis.
+        await writer.write(
+            "tools/list",
+            "",
+            _result("late-stale-public-tool"),
+            generation,
+            "use",
+        )
+
+        resurrected = await invalidator.read("tools/list", "")
+        assert resurrected is not None
+        assert resurrected.tools[0].name == "late-stale-public-tool"
+    finally:
+        await writer_store.clear()
+        await _close(writer_client, invalidator_client)
+
