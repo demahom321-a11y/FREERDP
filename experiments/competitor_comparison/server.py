@@ -170,15 +170,11 @@ async def _authenticated_list_resources(
     return ListResourcesResult(
         resources=[
             Resource(
-                name="phase0-resource",
-                uri="phase0://resource/example",
-                description="Synthetic resource for the Phase 0 cache fixture.",
-                mime_type="text/plain",
-            ),
-            Resource(
                 name="phase0-private-resource",
                 uri="phase0://resource/private",
-                description="Synthetic principal-partitioned resource for the Phase 0 cache fixture.",
+                description=(
+                    "Synthetic principal-partitioned resource for the Phase 0 cache fixture."
+                ),
                 mime_type="text/plain",
             ),
         ],
