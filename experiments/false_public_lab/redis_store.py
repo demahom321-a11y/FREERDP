@@ -54,6 +54,8 @@ class RedisResponseCacheStore:
         normalized_prefix = prefix.rstrip(":")
         if not normalized_prefix:
             raise ValueError("prefix must contain a non-colon character")
+        if any(character in normalized_prefix for character in "*?[]\\"):
+            raise ValueError("prefix must not contain Redis glob metacharacters")
         self._client = client
         self._prefix = normalized_prefix
 
@@ -112,8 +114,12 @@ class RedisResponseCacheStore:
             raise TypeError("entry value type does not match the MCP cacheable method")
         if entry.scope not in ("public", "private"):
             raise ValueError("entry scope must be public or private")
-        if entry.expires_at is not None and not math.isfinite(entry.expires_at):
-            raise ValueError("entry expiry must be finite or None")
+        if entry.expires_at is not None and (
+            isinstance(entry.expires_at, bool)
+            or not isinstance(entry.expires_at, (int, float))
+            or not math.isfinite(entry.expires_at)
+        ):
+            raise ValueError("entry expiry must be a finite number or None")
 
         payload = {
             "schema_version": _SCHEMA_VERSION,
@@ -130,15 +136,18 @@ class RedisResponseCacheStore:
             allow_nan=False,
         )
 
+        redis_key = self._key(key)
         if entry.expires_at is None:
-            await self._client.set(self._key(key), encoded)
+            # The SDK contract defines None as never fresh; do not retain an
+            # unservable entry indefinitely in a persistent store.
+            await self._client.delete(redis_key)
             return
 
         remaining_ms = math.ceil((entry.expires_at - time.time()) * 1000)
         if remaining_ms <= 0:
-            await self._client.delete(self._key(key))
+            await self._client.delete(redis_key)
             return
-        await self._client.set(self._key(key), encoded, px=remaining_ms)
+        await self._client.set(redis_key, encoded, px=remaining_ms)
 
     async def delete(self, key: CacheKey) -> None:
         await self._client.delete(self._key(key))
