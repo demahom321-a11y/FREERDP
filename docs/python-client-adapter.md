@@ -104,6 +104,35 @@ Configured sampling, elicitation, and roots callbacks are wrapped. The adapter c
 
 `list_tools_pages(max_pages=...)` follows the server's opaque cursor chain under one lease. It rejects repeated cursors, duplicate tool names, invalid cursors, and page-cap exhaustion. It does not prove that the server maintained a transactional snapshot while pages were collected.
 
+## Recipient-side invocation epoch gate
+
+The dispatcher alone protects the awaited send. To prevent a valid delivery for one invocation from being consumed by another invocation, the repository now includes `InvocationEpochMailbox`.
+
+The request handler must receive its invocation ID and epoch from trusted host middleware. Do not copy them from a query parameter, JSON body, or unverified header. The request creates a mailbox bound to that trusted pair; the dispatcher's send callback resolves the mailbox by invocation ID and calls `publish()` synchronously:
+
+```python
+from mcp_release_check.recipient_mailbox import InvocationEpochMailbox
+
+# In trusted request middleware / request setup:
+mailbox = InvocationEpochMailbox(
+    fence,
+    invocation_id=request.state.mcp_invocation_id,
+    epoch=request.state.mcp_epoch,
+)
+
+# Register this exact mailbox in a host-owned, invocation-keyed registry.
+# The awaited dispatcher callback:
+def deliver_to_request(invocation_id: str, epoch: int, payload) -> None:
+    mailboxes[invocation_id].publish(invocation_id, epoch, payload)
+
+# In the matching request handler:
+result = await mailbox.receive()
+```
+
+The SQLite authority validates both boundaries. Publication requires the exact invocation ID, exact epoch, current binding, a `dispatching` delivery row, and the matching live dispatch gate. Consumption requires that same row to have settled as `sent` and that the epoch is still current. The epoch is monotonic, so a result captured in A is rejected after A → B → A.
+
+The mailbox is bounded to one result and is process-local. The consuming check is the recipient-side release linearization point: after `receive()` returns, application code must not forward that value into another principal's or invocation's output path. A cross-process broker, another web worker, or an external result channel must implement an equivalent check at the actual consumer boundary. The included Starlette integration test uses synthetic trusted-context middleware; it does not validate tokens or represent a production identity provider.
+
 ## Tests and evidence scope
 
 The dedicated workflow installs the pinned SDK and runs the adapter against a local Streamable HTTP ASGI server. Its intended cases include:
@@ -111,18 +140,19 @@ The dedicated workflow installs the pinned SDK and runs the adapter against a lo
 - a transition while application middleware pauses before transport dispatch;
 - a transition while an MRTR elicitation callback is awaiting;
 - direct/unwrapped protected requests and SDK-cache bypass;
-- suppression of an ambiguous second mutating send.
+- suppression of an ambiguous second mutating send;
+- Starlette request-scoped mailbox delivery with invocation mismatch, epoch mismatch, A → B → A rejection, and transition exclusion while the dispatcher gate is active.
 
 These are controlled tests, not tests against a public third-party server or a production identity provider. The SQLite unit tests use spawned processes to test shared-file serialization; the Streamable HTTP adapter test uses two independent SQLite authority instances against the same file. Passing them does not establish a cross-tenant disclosure vulnerability or prove ecosystem-wide prevalence.
 
 ## Hard limits
 
 - The in-memory backend is process-local. The optional SQLite backend provides same-host multi-process epoch serialization only; it is not a multi-host or multi-region authority.
-- SQLite's opaque delivery-intent queue is a separate primitive, not automatically wired into `ContextFencedMCPClient`. A host must connect its protected result store and invocation dispatcher, and the final recipient must enforce the invocation ID and epoch before exposing a result.
+- SQLite's opaque delivery-intent queue is a separate primitive, not automatically wired into `ContextFencedMCPClient`. `InvocationEpochMailbox` supplies an experimental process-local recipient gate; its invocation ID and epoch must come from trusted host middleware. Cross-process or external consumers must implement the same check at their own final boundary.
 - `reconcile_stuck_dispatches` marks old `dispatching` rows as `unknown`; it never requeues them. The age threshold does not prove whether bytes reached a recipient.
 - The adapter covers high-level `tools/call`, `tools/list`, and the SDK callbacks used by MRTR. It is not a complete guard for every MCP method, every notification, every extension, or every host framework.
 - The SDK middleware API is provisional; the adapter is pinned to one release.
-- The adapter's direct return is fenced at its local release linearization point. If an application stores, forwards, renders, or sends the result later, that final consumer must re-check the invocation binding/epoch; the SQLite queue documents the same limitation for external socket writes.
+- The adapter's direct return is fenced at its local release linearization point. If an application stores, forwards, renders, or sends the result later, that downstream boundary must remain invocation-bound; do not transfer the value to another principal after the recipient mailbox releases it.
 - Fingerprints supplied by callers are only as trustworthy as the middleware that derives them.
 - No remote effect can be undone by dropping a stale result.
 
