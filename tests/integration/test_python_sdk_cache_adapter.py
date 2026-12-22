@@ -181,4 +181,3 @@ async def test_real_sdk_notification_invalidation_blocks_an_in_flight_stale_writ
     await cache.write("tools/list", "", stale_result, generation, "use")
 
     assert await cache.read("tools/list", "") is None
-
