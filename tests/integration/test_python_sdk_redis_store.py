@@ -6,12 +6,22 @@ from uuid import uuid4
 
 import pytest
 
-from experiments.false_public_lab.oracle import evaluate_public_variance
-from experiments.false_public_lab.python_sdk_adapter import observe_python_sdk_result
-from experiments.false_public_lab.redis_store import RedisResponseCacheStore
-from mcp.client.caching import CacheConfig, CacheEntry, CacheKey, ClientResponseCache
-from mcp_types import ListToolsResult, ToolListChangedNotification
-from redis.asyncio import Redis
+pytest.importorskip("mcp.client.caching")
+pytest.importorskip("redis.asyncio")
+
+from experiments.false_public_lab.oracle import evaluate_public_variance  # noqa: E402
+from experiments.false_public_lab.python_sdk_adapter import (  # noqa: E402
+    observe_python_sdk_result,
+)
+from experiments.false_public_lab.redis_store import RedisResponseCacheStore  # noqa: E402
+from mcp.client.caching import (  # noqa: E402
+    CacheConfig,
+    CacheEntry,
+    CacheKey,
+    ClientResponseCache,
+)
+from mcp_types import ListToolsResult, ToolListChangedNotification  # noqa: E402
+from redis.asyncio import Redis  # noqa: E402
 
 pytestmark = pytest.mark.anyio
 
