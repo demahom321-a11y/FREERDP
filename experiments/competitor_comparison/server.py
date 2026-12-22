@@ -46,7 +46,17 @@ _SUBJECT_TO_METRIC = {
     "tenant-a-subject": "tenant_a",
     "tenant-b-subject": "tenant_b",
 }
-_CALL_COUNTS = {"public": 0, "tenant_a": 0, "tenant_b": 0}
+_SUBJECT_TO_PRIVATE_METRIC = {
+    "tenant-a-subject": "private_tenant_a",
+    "tenant-b-subject": "private_tenant_b",
+}
+_CALL_COUNTS = {
+    "public": 0,
+    "tenant_a": 0,
+    "tenant_b": 0,
+    "private_tenant_a": 0,
+    "private_tenant_b": 0,
+}
 
 
 class _FixtureTokenVerifier:
@@ -65,7 +75,12 @@ class _FixtureTokenVerifier:
         )
 
 
-def _result(prefix: str, params: PaginatedRequestParams | None) -> ListToolsResult:
+def _result(
+    prefix: str,
+    params: PaginatedRequestParams | None,
+    *,
+    cache_scope: str = "public",
+) -> ListToolsResult:
     second_page = params is not None and params.cursor == _SECOND_PAGE_CURSOR
     page = 2 if second_page else 1
     tool_name = f"{prefix}-tool-page-{page}"
@@ -79,7 +94,7 @@ def _result(prefix: str, params: PaginatedRequestParams | None) -> ListToolsResu
         ],
         next_cursor=None if second_page else _SECOND_PAGE_CURSOR,
         ttl_ms=30_000,
-        cache_scope="public",
+        cache_scope=cache_scope,
     )
 
 
@@ -178,6 +193,34 @@ async def _authenticated_list_tools(
     return _result(metric.replace("_", "-"), params)
 
 
+async def _authenticated_read_resource(
+    ctx: ServerRequestContext[Any],
+    params: ReadResourceRequestParams,
+) -> ReadResourceResult:
+    if ctx.request is None or ctx.request.user is None:
+        raise RuntimeError("The private fixture requires a verified bearer subject.")
+    if params.uri != "phase0://resource/private":
+        raise ValueError("The private fixture only exposes its synthetic private resource.")
+
+    subject = ctx.request.user.access_token.subject
+    metric = _SUBJECT_TO_PRIVATE_METRIC.get(subject)
+    if metric is None:
+        raise RuntimeError("The private fixture received an unexpected subject.")
+    _CALL_COUNTS[metric] += 1
+    tenant = subject.removesuffix("-subject")
+    return ReadResourceResult(
+        contents=[
+            TextResourceContents(
+                uri=params.uri,
+                mime_type="text/plain",
+                text=f"private-resource-for-{tenant}",
+            )
+        ],
+        ttl_ms=30_000,
+        cache_scope="private",
+    )
+
+
 async def _health(_request: Request) -> JSONResponse:
     return JSONResponse({"status": "ok", "protocol_revision": _PROTOCOL_REVISION})
 
@@ -205,15 +248,19 @@ def _build_app() -> tuple[Starlette, Server, Server]:
         on_list_resource_templates=_list_resource_templates,
         on_read_resource=_read_resource,
     )
+    authenticated_cache_hints = {
+        **cache_hints,
+        "resources/read": CacheHint(ttl_ms=30_000, scope="private"),
+    }
     authenticated_server = Server(
         "Phase 0 comparison authenticated fixture",
         version="0.1.0",
-        cache_hints=cache_hints,
+        cache_hints=authenticated_cache_hints,
         on_list_tools=_authenticated_list_tools,
         on_list_prompts=_list_prompts,
         on_list_resources=_list_resources,
         on_list_resource_templates=_list_resource_templates,
-        on_read_resource=_read_resource,
+        on_read_resource=_authenticated_read_resource,
     )
 
     public_app = public_server.streamable_http_app(json_response=True)
