@@ -39,6 +39,13 @@ fn tool_json(result: impl serde::Serialize) -> Result<Value> {
     Ok(parsed)
 }
 
+fn recipient_epoch_guard(result: Value, current_epoch: &Value) -> Result<Value, &'static str> {
+    if &result["issued_epoch"] != current_epoch {
+        return Err("stale authorization epoch");
+    }
+    Ok(result)
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let base = required_env("MCPRC_BASE_URL")?;
@@ -105,9 +112,9 @@ async fn main() -> Result<()> {
         ))
         .await?;
     let current = tool_json(current_result)?;
-    let stale_rejected = stale["issued_epoch"] != current["epoch"];
+    let stale_rejected = recipient_epoch_guard(stale, &current["epoch"]).is_err();
     if !stale_rejected {
-        bail!("stale result crossed the epoch gate");
+        bail!("stale result crossed the recipient epoch gate");
     }
 
     let fresh_result = client
@@ -116,10 +123,9 @@ async fn main() -> Result<()> {
         ))
         .await?;
     let fresh = tool_json(fresh_result)?;
-    let fresh_accepted = fresh["issued_epoch"] == current["epoch"];
-    if !fresh_accepted {
-        bail!("current-epoch result was rejected");
-    }
+    recipient_epoch_guard(fresh, &current["epoch"])
+        .map_err(|_| anyhow!("current-epoch result was rejected"))?;
+    let fresh_accepted = true;
 
     client.cancel().await?;
     let evidence = serde_json::json!({
