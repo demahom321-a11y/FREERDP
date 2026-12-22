@@ -283,6 +283,12 @@ jobs:
           "mcp==2.4.0"
           "redis==5.2.1"
           "uvicorn==0.34.2"
+          "pytest>=8.3,<9"
+
+      - name: Validate every cacheable MCP fixture response
+        run: >-
+          python -m pytest -q
+          experiments/competitor_comparison/test_fixture_contracts.py
 
       - name: Run pinned native tools and the Cache Boundary Lab oracle
         run: bash scripts/run_phase0_competitor_comparison.sh
