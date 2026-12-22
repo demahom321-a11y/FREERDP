@@ -22,11 +22,13 @@ The same Python MCP SDK server exposes two endpoints:
 - `/auth/mcp`: requires one of two synthetic bearer tokens. Tenant A and
   tenant B receive different tool catalogs, but both `tools/list` responses
   deliberately carry `cacheScope=public` and the same valid `ttlMs`. Each
-  catalog has two pages with a consistent `cacheScope`. Its `resources/read`
-  handler also exposes `phase0://resource/private`, returning tenant-specific
-  content with `cacheScope=private`; the advertised cache hint for that method
-  is private as well. This gives the same authenticated fixture both the
-  deliberately false-public case and a correctly partitioned private control.
+  catalog has two pages with a consistent `cacheScope`. Its `resources/list`
+  exposes one stable resource descriptor for `phase0://resource/private`,
+  identical for both principals and marked public. The corresponding
+  `resources/read` handler returns tenant-specific content for that URI with
+  `cacheScope=private`; the advertised method-level cache hint is private too.
+  This lets native checkers read the listed resource while the custom oracle
+  verifies that the response body remains partitioned by principal.
   The same five result methods are registered on this endpoint so native
   cache-hint checks do not fail with unsupported-method responses.
 
