@@ -126,7 +126,8 @@ def main() -> int:
     actual_version = package.get("version")
     if actual_version != EXPECTED_SERVER_VERSION:
         raise SystemExit(
-            f"pinned SDK package version mismatch: expected {EXPECTED_SERVER_VERSION}, got {actual_version!r}"
+            "pinned SDK package version mismatch: "
+            f"expected {EXPECTED_SERVER_VERSION}, got {actual_version!r}"
         )
 
     project_probe_records = [
