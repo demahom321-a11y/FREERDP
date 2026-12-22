@@ -5,7 +5,7 @@
  * with host-supplied AuthInfo. The AuthInfo objects are synthetic fixtures:
  * this is a principal-binding contract test, not an OAuth/JWT verification test.
  */
-import { createHash } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 
 import type { AuthInfo, JSONRPCRequest, MessageClassification, ServerContext } from '@modelcontextprotocol/core-internal';
 import {
@@ -24,6 +24,7 @@ import { invoke } from '../../../src/server/invoke';
 import { McpServer } from '../../../src/server/mcp';
 
 const MODERN = '2026-07-28';
+const TEST_CONTEXT_HMAC_KEY = Buffer.from('mcp-context-lifecycle-test-key-2026-12-22');
 const CLASSIFICATION: MessageClassification = { era: 'modern', revision: MODERN };
 const INFO = { name: 'context-lifecycle-assurance', version: '0.1.0' };
 
@@ -103,7 +104,7 @@ function contextPrincipal(ctx: ServerContext): string {
         scopes,
         policyEpoch
     ]);
-    return createHash('sha256').update(canonical, 'utf8').digest('hex');
+    return createHmac('sha256', TEST_CONTEXT_HMAC_KEY).update(canonical, 'utf8').digest('hex');
 }
 
 const makeRequest = (method: string, params: Record<string, unknown>): JSONRPCRequest => ({
