@@ -1,19 +1,28 @@
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 
 import type { InputRequests } from '@modelcontextprotocol/core-internal';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, afterAll, describe, expect, it } from 'vitest';
 
 import { SQLiteTaskStore } from './sqlite-task-store.external';
 
 const KEY = Buffer.from('sqlite-task-store-context-key-2026-12-22');
 const OWNER = 'owner-context-fingerprint-v1';
 const FOREIGN = 'foreign-context-fingerprint-v1';
-const WORKER = fileURLToPath(new URL('./sqlite-task-store.worker.external.ts', import.meta.url));
+const TEST_FILE = fileURLToPath(import.meta.url);
+const TEST_DIRECTORY = dirname(TEST_FILE);
+const ADAPTER_FILE = join(TEST_DIRECTORY, 'sqlite-task-store.external.ts');
+const WORKER = join(TEST_DIRECTORY, 'sqlite-task-store.worker.external.ts');
+let passedCases = 0;
+
+function sha256File(path: string): string {
+    return createHash('sha256').update(readFileSync(path)).digest('hex');
+}
 
 const approvalRequest: InputRequests = {
     approval: {
@@ -182,6 +191,7 @@ describe('SQLite TaskStore independent-worker assurance', () => {
         });
         expect(await restartedStore.get(task.taskId, { principal: FOREIGN })).toBeUndefined();
         restartedStore.close();
+        passedCases += 1;
     });
 
     it('serializes competing same-principal input updates across two worker processes', async () => {
@@ -225,6 +235,7 @@ describe('SQLite TaskStore independent-worker assurance', () => {
         });
         expect(await reopened.get(task.taskId, { principal: OWNER })).toMatchObject({ status: 'completed' });
         reopened.close();
+        passedCases += 1;
     });
 
     it('expires tasks at their persisted deadline and validates invalid retention settings', async () => {
@@ -242,5 +253,42 @@ describe('SQLite TaskStore independent-worker assurance', () => {
         now += 1_000;
         expect(await store.get(task.taskId, { principal: OWNER })).toBeUndefined();
         store.close();
+        passedCases += 1;
+    });
+
+    afterAll(() => {
+        const outputPath = process.env['MCPRC_SQLITE_TASK_EVIDENCE_OUT'];
+        if (outputPath === undefined) return;
+        const packageMetadata = JSON.parse(
+            readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')
+        ) as { version: string };
+        const evidence = {
+            format: 'mcp-context-lifecycle.sqlite-task-worker-evidence',
+            schema_version: 1,
+            status: passedCases === 3 ? 'PASS' : 'FAIL',
+            test_case_count: 3,
+            passed_case_count: passedCases,
+            sdk_repository: 'modelcontextprotocol/typescript-sdk',
+            sdk_commit: process.env['MCPRC_SDK_COMMIT'] ?? 'UNPINNED',
+            sdk_package_version: packageMetadata.version,
+            node_version: process.version,
+            scenario: 'restart, owner/foreign worker isolation, concurrent first-answer-wins',
+            source_sha256: {
+                adapter: sha256File(ADAPTER_FILE),
+                worker: sha256File(WORKER),
+                test: sha256File(TEST_FILE)
+            },
+            limitations: [
+                'SQLite file is shared by independent local processes on one host only.',
+                'This adapter has no durable job-queue lease, heartbeat, or crash-safe exactly-once executor.',
+                'A worker must be supervised and restarted by the host; worker scheduling is outside TaskStore.',
+                'The HMAC key is a synthetic test key supplied by the test process.',
+                'The test does not establish multi-host or network-filesystem consistency.'
+            ]
+        };
+        writeFileSync(outputPath, JSON.stringify(evidence, null, 2) + '\\n', {
+            encoding: 'utf8',
+            mode: 0o600
+        });
     });
 });
