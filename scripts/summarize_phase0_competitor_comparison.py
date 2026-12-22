@@ -115,25 +115,37 @@ def build_manifest(root: Path) -> dict[str, object]:
             {
                 "tool": "MCP Conformance 0.2.0",
                 "coverage_type": "native",
-                "coverage": "SEP-2549 cache-hint presence, TTL validity, scope validity, and wire-schema validation",
+                "coverage": (
+                    "SEP-2549 cache-hint presence, TTL validity, scope validity, "
+                    "and wire-schema validation"
+                ),
                 "principal_differential": "not exercised by the selected caching scenario",
             },
             {
                 "tool": "MCPJam CLI 7.4.0",
                 "coverage_type": "native",
-                "coverage": "cache-hint coverage, valid values, and page-to-page cacheScope consistency, run separately for each principal",
+                "coverage": (
+                    "cache-hint coverage, valid values, and page-to-page cacheScope "
+                    "consistency, run separately for each principal"
+                ),
                 "cache_hit_provenance": "not emitted by the selected CLI checks; not measured",
             },
             {
                 "tool": "RugSnare 1.8.0",
                 "coverage_type": "native",
-                "coverage": "tenant-A baseline compared with tenant-B tool catalog; NEW and REMOVED definitions reported",
+                "coverage": (
+                    "tenant-A baseline compared with tenant-B tool catalog; NEW and "
+                    "REMOVED definitions reported"
+                ),
                 "cache_scope_semantics": "not measured by this native interface",
             },
             {
                 "tool": "Cache Boundary Lab Oracle",
                 "coverage_type": "custom",
-                "coverage": "verified-principal response variance plus shared Redis cross-principal replay and no-new-server-call confirmation",
+                "coverage": (
+                    "verified-principal response variance plus shared Redis "
+                    "cross-principal replay and no-new-server-call confirmation"
+                ),
                 "production_validation": "synthetic fixture only",
             },
         ],
