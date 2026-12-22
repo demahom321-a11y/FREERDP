@@ -221,7 +221,10 @@ describe('TasksExtension context lifecycle assurance', () => {
         const tasks = new TasksExtension(store, { principal: contextPrincipal });
 
         const anonymous = await rpc(tasks, 'tools/call', { name: 'create_job', arguments: {} });
-        expect(anonymous.error).toBeDefined();
-        expect(anonymous.result).toBeUndefined();
+        // Tool-handler failures are encoded as an isError CallToolResult,
+        // not as a top-level JSON-RPC error. No task handle may be returned.
+        expect(anonymous.error).toBeUndefined();
+        expect(anonymous.result).toMatchObject({ isError: true });
+        expect(anonymous.result).not.toHaveProperty('taskId');
     });
 });
