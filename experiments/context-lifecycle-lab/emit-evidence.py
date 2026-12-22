@@ -149,12 +149,17 @@ def main() -> int:
     ]
     script_record = sha_record(repo_root, "experiments/context-lifecycle-lab/emit-evidence.py")
 
+    repository_commit = run_git(repo_root, "rev-parse", "HEAD")
     manifest = {
         "schema_version": "0.1.0",
         "kind": "mcp-context-lifecycle-assurance",
         "status": "PASSED",
         "captured_at_utc": datetime.now(UTC).isoformat(),
         "protocol_revision": "2026-07-28",
+        "project": {
+            "repository": "https://github.com/demahom321-a11y/mcp-tool-contract",
+            "checkout_commit": repository_commit,
+        },
         "sdk": {
             "repository": "https://github.com/modelcontextprotocol/typescript-sdk",
             "commit": actual_commit,
