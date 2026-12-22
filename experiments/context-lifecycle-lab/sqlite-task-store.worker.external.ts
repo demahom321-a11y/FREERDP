@@ -72,7 +72,10 @@ async function ownerLifecycle(): Promise<void> {
     if (initial === undefined || initial.status !== 'working') {
         throw new Error('owner worker could not read the committed task');
     }
-    await store.requestInput(taskId, approvalRequest, access);
+    const lease = await store.claimLease(taskId, 'approval-owner-' + process.pid, access, 30_000);
+    if (lease === undefined) throw new Error('owner worker could not claim the task lease');
+    const requested = await store.requestInputWithLease(lease, approvalRequest, access);
+    if (!requested) throw new Error('owner worker lost its lease before requesting input');
     process.stdout.write('READY\n');
 
     for (let attempt = 0; attempt < 400; attempt += 1) {
@@ -82,18 +85,22 @@ async function ownerLifecycle(): Promise<void> {
             throw new Error('task became terminal before owner update');
         }
         if (current.status === 'working') {
-            const responses = await store.takeInputResponses(taskId, access);
+            const responses = await store.takeInputResponsesWithLease(lease, access);
             const choice = responses?.approval;
+            if (choice === undefined) {
+                await new Promise(resolve => setTimeout(resolve, 25));
+                continue;
+            }
             if (
-                choice === undefined ||
                 choice.action !== 'accept' ||
                 choice.content?.['choice'] !== 'approved-by-owner'
             ) {
                 throw new Error('owner worker did not receive the expected durable response');
             }
-            await store.complete(taskId, {
+            const completed = await store.completeWithLease(lease, {
                 content: [{ type: 'text', text: 'completed:' + choice.content['choice'] }]
             }, access);
+            if (!completed) throw new Error('owner worker lost its fencing token before completion');
             process.stdout.write(JSON.stringify({ status: 'COMPLETED', choice: choice.content['choice'] }) + '\n');
             return;
         }
@@ -101,7 +108,6 @@ async function ownerLifecycle(): Promise<void> {
     }
     throw new Error('owner worker timed out waiting for the durable task update');
 }
-
 async function foreignProbe(): Promise<void> {
     const read = await store.get(taskId, access);
     const updated = await store.update(
