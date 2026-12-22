@@ -170,6 +170,7 @@ async def test_real_sdk_zero_ttl_result_is_not_stored() -> None:
 
     assert await cache.read("tools/list", "") is None
 
+
 @pytest.mark.anyio
 async def test_real_sdk_notification_invalidation_blocks_an_in_flight_stale_write() -> None:
     store = InMemoryResponseCacheStore()
