@@ -184,7 +184,10 @@ describe('EventsExtension SQLite webhook-store restart assurance', () => {
         const directory = mkdtempSync(join(tmpdir(), 'mcp-events-sqlite-'));
         const databasePath = join(directory, 'webhook-subscriptions.sqlite');
         chmodSync(directory, 0o700);
-        const originalStore = new SQLiteWebhookSubscriptionStore(databasePath);
+        let originalStore: SQLiteWebhookSubscriptionStore | undefined;
+        let replacementStore: SQLiteWebhookSubscriptionStore | undefined;
+        try {
+            originalStore = new SQLiteWebhookSubscriptionStore(databasePath);
         const secret = generateWebhookSecret();
         const originalSender = recordingSender();
         const originalEvents = new EventsExtension({
@@ -237,7 +240,8 @@ describe('EventsExtension SQLite webhook-store restart assurance', () => {
         expect(childRead.stdout).toBe('1');
 
         originalStore.close();
-        const replacementStore = new SQLiteWebhookSubscriptionStore(databasePath);
+        originalStore = undefined;
+        replacementStore = new SQLiteWebhookSubscriptionStore(databasePath);
         const replacementSender = recordingSender();
         const replacementEvents = new EventsExtension({
             webhookTtlMs: 30 * 60_000,
@@ -275,7 +279,10 @@ describe('EventsExtension SQLite webhook-store restart assurance', () => {
             )
         ).toBe(true);
 
-        replacementStore.close();
-        rmSync(directory, { recursive: true, force: true });
+        } finally {
+            originalStore?.close();
+            replacementStore?.close();
+            rmSync(directory, { recursive: true, force: true });
+        }
     });
 });
