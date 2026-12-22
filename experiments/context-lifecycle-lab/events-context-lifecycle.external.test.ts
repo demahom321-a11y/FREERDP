@@ -221,6 +221,65 @@ describe('EventsExtension context lifecycle assurance', () => {
         ]);
     });
 
+    it('rechecks live policy before delivering to a subscription from an old epoch', async () => {
+        const { sender, requests } = recordingSender();
+        const activePrincipals = new Set([principalForClaims(authInfo(contextA))]);
+        const events = new EventsExtension({
+            webhookTtlMs: 30 * 60_000,
+            webhookSender: sender,
+            getPrincipal,
+            webhookRetryDelaysMs: []
+        });
+        const event = events.registerEvent('release.changed', {
+            emitOnly: true,
+            replay: false,
+            payloadSchema: z.object({ recipientPrincipal: z.string(), version: z.string() }),
+            match: (ctx, input) =>
+                typeof ctx.principal === 'string' &&
+                activePrincipals.has(ctx.principal) &&
+                input.data.recipientPrincipal === ctx.principal
+        });
+
+        const oldContext = contextA;
+        const oldPrincipal = principalForClaims(authInfo(oldContext));
+        const oldClient = principalClient(events, oldContext);
+        const oldSubscription = resultOf(
+            await oldClient.rpc('events/subscribe', {
+                name: 'release.changed',
+                delivery: { mode: 'webhook', url: CALLBACK, secret: generateWebhookSecret() }
+            })
+        ) as { id: string };
+
+        const newContext = { ...contextA, policyEpoch: contextA.policyEpoch + 1 };
+        const newPrincipal = principalForClaims(authInfo(newContext));
+        activePrincipals.clear();
+        activePrincipals.add(newPrincipal);
+
+        const newClient = principalClient(events, newContext);
+        const newSubscription = resultOf(
+            await newClient.rpc('events/subscribe', {
+                name: 'release.changed',
+                delivery: { mode: 'webhook', url: CALLBACK, secret: generateWebhookSecret() }
+            })
+        ) as { id: string };
+        expect(newSubscription.id).not.toBe(oldSubscription.id);
+
+        await event.emit({
+            eventId: 'stale-old-epoch-event',
+            data: { recipientPrincipal: oldPrincipal, version: '2.0.2' }
+        });
+        await event.emit({
+            eventId: 'current-new-epoch-event',
+            data: { recipientPrincipal: newPrincipal, version: '2.0.3' }
+        });
+        await events.settled();
+
+        expect(eventPostsFor(requests, oldSubscription.id)).toHaveLength(0);
+        expect(eventPostsFor(requests, newSubscription.id).map(request => bodyOf(request)['eventId'])).toEqual([
+            'current-new-epoch-event'
+        ]);
+    });
+
     it('refuses webhook subscription creation without a trusted principal', async () => {
         const { sender, requests } = recordingSender();
         const events = new EventsExtension({
