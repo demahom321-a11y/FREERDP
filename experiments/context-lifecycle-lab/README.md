@@ -25,8 +25,10 @@ The Tasks probe tests the boundary between the SDK's default principal policy an
 1. It demonstrates that the SDK default principal is the OAuth client ID plus token subject when present. Changes to issuer, audience, tenant, scopes, or policy epoch alone do not change that default principal. This is documented SDK behavior, not a reported SDK vulnerability.
 2. It supplies a host `principal` callback that binds client, issuer, subject, audience, tenant, sorted effective scopes, and a monotonic policy epoch through a keyed HMAC.
 3. It tests denial of `tasks/get`, `tasks/update`, and `tasks/cancel` from a different context, with the same non-enumerating `Task not found` response.
-4. It tests an A → B → A transition where the policy epoch advances. An old task remains inaccessible after the context returns to the same user, tenant, and scopes.
-5. It tests the host callback rejecting an unauthenticated task-creation request; the SDK returns that tool-handler failure as an `isError` tool result, and no task handle is issued. The SDK itself deliberately permits an unbound task when the principal callback returns `undefined`, so production hosts must enforce their own fail-closed policy.
+4. It mutates each binding dimension independently (issuer, subject, audience, tenant, effective scopes, policy epoch, and OAuth client) and expects the same non-enumerating denial.
+5. It tests an A → B → A transition where the policy epoch advances. An old task remains inaccessible after the context returns to the same user, tenant, and scopes.
+6. It shows that a denied `tasks/cancel` from the new epoch does not abort the old worker signal by itself; a server-side host revocation path using its retained owner binding can abort it.
+7. It tests the host callback rejecting an unauthenticated task-creation request; the SDK returns that tool-handler failure as an `isError` tool result, and no task handle is issued. The SDK itself deliberately permits an unbound task when the principal callback returns `undefined`, so production hosts must enforce their own fail-closed policy.
 
 ### Events
 
@@ -35,8 +37,10 @@ The Events probe exercises the SDK's real webhook subscription store and deliver
 1. It creates webhook subscriptions under two distinct authorization contexts and verifies the SDK derives distinct subscription IDs.
 2. It uses the host event `match` callback to route a tenant-scoped event only to its intended principal.
 3. It verifies the delivered webhook's HMAC signature using the subscription secret.
-4. It verifies that a later policy epoch cannot unsubscribe an earlier epoch's subscription.
-5. It verifies that webhook subscription creation without a principal is rejected before any webhook send is attempted.
+4. It demonstrates that a later policy epoch cannot use the client protocol to unsubscribe an earlier epoch's subscription, which can remain live until the host revokes or gates it.
+5. It verifies that the event `match` callback can consult a live authorization registry and block delivery to an old-epoch subscription after policy changes.
+6. It verifies the delivered webhook's HMAC signature using the subscription secret.
+7. It verifies that webhook subscription creation without a principal is rejected before any webhook send is attempted.
 
 The test sender is an in-memory recorder. It echoes the SDK's endpoint-verification challenge and records event deliveries; it does not make outbound network requests.
 
@@ -96,6 +100,6 @@ The evidence manifest records the exact upstream commit, relevant source-file SH
 
 1. Run the same principal contract against a local, real OIDC/OAuth provider and production-style host middleware, with test users and tenants.
 2. Add a durable TaskStore and WebhookSubscriptionStore test lane with independent processes.
-3. Test real task completion, cancellation races, elicitation/input updates, expiry, webhook retries, secret rotation, termination, and stale event replay.
+3. Test real task completion, cancellation races, elicitation/input updates, expiry, webhook retries, secret rotation, termination, stale event replay, and recipient-side rejection of an in-flight delivery.
 4. Add an independent maintainer review and compare relevant cases with official MCP conformance coverage.
 5. Only then consider broader claims about real deployment behavior.
