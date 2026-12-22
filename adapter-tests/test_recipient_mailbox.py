@@ -117,6 +117,7 @@ async def test_starlette_request_scope_is_the_final_recipient_boundary(tmp_path)
         )
         await asyncio.wait_for(mailbox_ready.wait(), timeout=2)
         dispatch_result = await dispatcher.deliver_next("recipient-worker")
+        mailboxes[invocation_id].settle(dispatch_result.status)
         response = await asyncio.wait_for(request_task, timeout=2)
 
     assert dispatch_result.status == "sent"
@@ -146,7 +147,8 @@ async def test_mailbox_rejects_a_result_for_a_different_invocation(tmp_path):
         mailbox.publish(invocation_id, 1, {"secret": "must-not-cross"})
 
     assert "invocation_id_mismatch" in caught.value.verdict.stale_reasons
-    assert fence.finish_delivery(intent, outcome="unknown")
+    fence.finish_delivery(intent, outcome="unknown")
+    mailbox.settle("unknown")
     assert fence.delivery_status(intent.delivery_id) == "unknown"
 
 
@@ -162,6 +164,7 @@ async def test_mailbox_rejects_old_result_after_aba_transition(tmp_path):
     mailbox.publish(invocation_id, 1, {"result": "from-A"})
     assert fence.finish_delivery(intent, outcome="sent")
     assert fence.delivery_status(delivery_id) == "sent"
+    mailbox.settle("sent")
 
     assert fence.transition(binding("d")).current_epoch == 2
     assert fence.transition(binding("a")).current_epoch == 3
@@ -187,4 +190,5 @@ async def test_mailbox_rejects_epoch_mismatch_even_when_binding_is_unchanged(tmp
         mailbox.publish(invocation_id, 1, "stale")
 
     assert "recipient_epoch_mismatch" in caught.value.verdict.stale_reasons
-    assert fence.finish_delivery(intent, outcome="unknown")
+    fence.finish_delivery(intent, outcome="unknown")
+    mailbox.settle("unknown")
