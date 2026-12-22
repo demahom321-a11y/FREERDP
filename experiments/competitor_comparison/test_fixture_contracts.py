@@ -7,10 +7,10 @@ from types import SimpleNamespace
 from typing import Any
 
 from experiments.competitor_comparison.server import (
-    _is_loopback_host,
     _authenticated_list_resources,
     _authenticated_list_tools,
     _authenticated_read_resource,
+    _is_loopback_host,
     _list_prompts,
     _list_resource_templates,
     _list_resources,
