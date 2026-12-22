@@ -151,7 +151,10 @@ def main() -> None:
         "client_runs": runs,
         "test_case_count": len(runs),
         "limitations": [
-            "The fixture is deterministic, local-only, and does not use a production authorization provider.",
+            (
+                "The fixture is deterministic, local-only, and does not use a production "
+                "authorization provider."
+            ),
             (
                 "The epoch comparison is a host/application-level post-call guard in each runner; "
                 "the SDKs do not independently implement this policy."
@@ -162,8 +165,8 @@ def main() -> None:
                 "execution, or exactly-once delivery."
             ),
             (
-                "The fixture returns a completed stale result after transition; it does not simulate "
-                "remote rollback of a tool side effect."
+                "The fixture returns a completed stale result after transition; it does not "
+                "simulate remote rollback of a tool side effect."
             ),
         ],
     }
