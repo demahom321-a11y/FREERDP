@@ -62,10 +62,11 @@ TEST_CASES = (
 LIMITATIONS = (
     "synthetic AuthInfo fixtures; no real OAuth/OIDC provider or JWT verifier",
     "host principal callbacks are illustrative test fixtures, not production middleware",
-    "Tasks use the SDK InMemoryTaskStore",
-    "Events use the SDK in-memory webhook store and a recording sender",
-    "no public webhook receiver, outbound network, or live identity service",
-    "no cross-process durable store, multi-host authority, or multi-region test",
+    "Tasks use the SDK InMemoryTaskStore; no durable TaskStore or worker queue is tested",
+    "principal-isolation Events cases use the SDK in-memory webhook store and a recording sender",
+    "the SQLite webhook fixture tests file persistence, a child-process read, and extension replacement, but not concurrent SDK workers in separate processes",
+    "the SQLite fixture stores webhook secrets as plaintext JSON in a private temporary directory; it has no production at-rest encryption or key-management policy",
+    "no public webhook receiver, outbound network, live identity service, multi-host authority, or multi-region test",
     "no claim of an SDK vulnerability, cross-tenant exploit, prevalence, or exactly-once delivery",
 )
 
