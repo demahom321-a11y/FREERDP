@@ -1,0 +1,192 @@
+name: MCP Conformance Python client
+
+on:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - ".github/workflows/mcp-conformance-client.yml"
+      - "tests/conformance/**"
+      - "src/mcp_release_check/client_adapter.py"
+      - "src/mcp_release_check/context_fence.py"
+      - "pyproject.toml"
+  pull_request:
+    paths:
+      - ".github/workflows/mcp-conformance-client.yml"
+      - "tests/conformance/**"
+      - "src/mcp_release_check/client_adapter.py"
+      - "src/mcp_release_check/context_fence.py"
+      - "pyproject.toml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  conformance-client:
+    name: Python MCP client against Conformance v0.2.0
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      MCPRC_CONFORMANCE_COMMIT: 42652fa94e5797dab97380c765564ecb2d4ccbbe
+      MCPRC_PYTHON_SDK_COMMIT: 8472c8a24364fe3015cae5948de5f58904edd708
+      MCPRC_CONFORMANCE_RESULTS: ${{ github.workspace }}/conformance-results
+
+    steps:
+      - name: Check out MCP Release Check
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out pinned official Python SDK 2.4.1 source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: modelcontextprotocol/python-sdk
+          ref: v2.4.1
+          path: vendor/python-sdk
+          persist-credentials: false
+
+      - name: Check out official MCP Conformance v0.2.0 source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: modelcontextprotocol/conformance
+          ref: 42652fa94e5797dab97380c765564ecb2d4ccbbe
+          path: vendor/conformance
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.22.1"
+
+      - name: Install MCP Release Check and the pinned Python SDK adapter
+        run: |
+          python -m pip install -e ".[dev,mcp-adapter]"
+          python -m pip install ./vendor/python-sdk/src/mcp-types
+          python -m pip install --no-deps ./vendor/python-sdk
+
+      - name: Verify the exact Python SDK source commit
+        run: |
+          set -euo pipefail
+          actual_commit="$(git -C vendor/python-sdk rev-parse HEAD)"
+          echo "Python SDK source: $actual_commit"
+          test "$actual_commit" = "$MCPRC_PYTHON_SDK_COMMIT"
+
+      - name: Verify the exact Python SDK and type-package versions
+        run: |
+          python - <<'PY'
+          from importlib.metadata import version
+
+          expected = "2.4.1"
+          actual = {"mcp": version("mcp"), "mcp-types": version("mcp-types")}
+          print(actual)
+          if any(value != expected for value in actual.values()):
+              raise SystemExit(f"Expected both distributions at {expected}: {actual}")
+          PY
+
+      - name: Remove Python SDK source checkout before linting
+        run: rm -rf vendor/python-sdk
+
+      - name: Ruff lint and format
+        run: |
+          ruff check tests/conformance
+          ruff format --check tests/conformance
+
+      - name: Build pinned MCP Conformance runner
+        working-directory: vendor/conformance
+        run: |
+          npm ci
+          npm run build
+
+      - name: Run the real Python client against the pinned Conformance scenario
+        run: |
+          set -euo pipefail
+          node vendor/conformance/dist/index.js client \
+            --command "python tests/conformance/client.py" \
+            --scenario tools_call \
+            --spec-version 2026-07-28 \
+            --timeout 30000 \
+            --output-dir "$MCPRC_CONFORMANCE_RESULTS" \
+            --verbose
+
+      - name: Generate source-pinned SHA-256 evidence manifest
+        if: always()
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import platform
+          from importlib.metadata import version
+          from pathlib import Path
+
+          root = Path.cwd()
+          results = Path(os.environ["MCPRC_CONFORMANCE_RESULTS"])
+          paths = sorted(p for p in results.rglob("*") if p.is_file()) if results.exists() else []
+
+          def digest(path: Path) -> str:
+              return hashlib.sha256(path.read_bytes()).hexdigest()
+
+          harness = root / "tests/conformance/client.py"
+          manifest = {
+              "format": "mcp-release-check.conformance-evidence",
+              "schema_version": 1,
+              "scenario": "tools_call",
+              "protocol_revision": "2026-07-28",
+              "adapter": "ContextFencedMCPClient",
+              "identity_context": "synthetic fingerprints only; no credentials",
+              "python": platform.python_version(),
+              "mcp_sdk": {
+                  "distribution": "mcp",
+                  "version": version("mcp"),
+                  "source_commit": os.environ["MCPRC_PYTHON_SDK_COMMIT"],
+              },
+              "mcp_types": {
+                  "version": version("mcp-types"),
+                  "source_commit": os.environ["MCPRC_PYTHON_SDK_COMMIT"],
+              },
+              "conformance": {
+                  "tag": "v0.2.0",
+                  "source_commit": os.environ["MCPRC_CONFORMANCE_COMMIT"],
+              },
+              "workflow": {
+                  "repository": os.environ.get("GITHUB_REPOSITORY"),
+                  "commit": os.environ.get("GITHUB_SHA"),
+                  "run_id": os.environ.get("GITHUB_RUN_ID"),
+                  "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
+              },
+              "source_artifacts": {
+                  "client_harness": {
+                      "path": str(harness.relative_to(root)),
+                      "sha256": digest(harness),
+                  },
+              },
+              "result_artifacts": [
+                  {
+                      "path": str(path.relative_to(root)),
+                      "sha256": digest(path),
+                  }
+                  for path in paths
+              ],
+          }
+          results.mkdir(parents=True, exist_ok=True)
+          (results / "evidence-manifest.json").write_text(
+              json.dumps(manifest, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+          print(json.dumps(manifest, indent=2, sort_keys=True))
+          PY
+
+      - name: Upload raw Conformance results and evidence manifest
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mcp-conformance-python-client-${{ github.sha }}
+          path: ${{ github.workspace }}/conformance-results/
+          if-no-files-found: warn
+          retention-days: 30
