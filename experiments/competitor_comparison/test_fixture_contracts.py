@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from experiments.competitor_comparison.server import (
+    _authenticated_list_resources,
     _authenticated_list_tools,
     _authenticated_read_resource,
     _list_prompts,
@@ -78,6 +79,30 @@ def test_authenticated_fixture_returns_principal_specific_catalogs_marked_public
     asyncio.run(exercise())
 
 
+def test_authenticated_resource_catalog_is_public_and_identical_between_principals() -> None:
+    async def exercise() -> None:
+        def context(subject: str) -> Any:
+            return SimpleNamespace(
+                request=SimpleNamespace(
+                    user=SimpleNamespace(
+                        access_token=SimpleNamespace(subject=subject),
+                    )
+                )
+            )
+
+        tenant_a = await _authenticated_list_resources(context("tenant-a-subject"), None)
+        tenant_b = await _authenticated_list_resources(context("tenant-b-subject"), None)
+
+        tenant_a_entries = [(item.name, str(item.uri)) for item in tenant_a.resources]
+        tenant_b_entries = [(item.name, str(item.uri)) for item in tenant_b.resources]
+        assert tenant_a_entries == tenant_b_entries
+        assert ("phase0-private-resource", "phase0://resource/private") in tenant_a_entries
+        assert tenant_a.cache_scope == tenant_b.cache_scope == "public"
+        assert tenant_a.ttl_ms == tenant_b.ttl_ms == 30_000
+
+    asyncio.run(exercise())
+
+
 def test_authenticated_fixture_returns_principal_specific_private_resource_results() -> None:
     async def exercise() -> None:
         def context(subject: str) -> Any:
@@ -119,14 +144,18 @@ def test_authenticated_fixture_requires_a_verified_subject() -> None:
         )
 
         for ctx in (missing_user, unknown_user):
-            try:
-                await _authenticated_list_tools(ctx, None)
-                await _authenticated_read_resource(
+            for call in (
+                lambda: _authenticated_list_tools(ctx, None),
+                lambda: _authenticated_list_resources(ctx, None),
+                lambda: _authenticated_read_resource(
                     ctx,
                     ReadResourceRequestParams(uri="phase0://resource/private"),
-                )
-            except RuntimeError:
-                continue
-            raise AssertionError("An absent or unrecognized principal was accepted.")
+                ),
+            ):
+                try:
+                    await call()
+                except RuntimeError:
+                    continue
+                raise AssertionError("An absent or unrecognized principal was accepted.")
 
     asyncio.run(exercise())
