@@ -10,11 +10,17 @@ permissions:
 
 jobs:
   startup-probe:
-    name: Minimal hosted-runner allocation probe
+    name: Validate CI workflow syntax
     runs-on: ubuntu-latest
     steps:
-      - name: Confirm workflow job allocation
+      - name: Check out the comparison branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install and run actionlint against the production workflow
         run: |
           set -euo pipefail
-          echo "GitHub Actions allocated a hosted job."
-          python --version
+          go version
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/ci.yml
+          echo "actionlint accepted ci.yml"
