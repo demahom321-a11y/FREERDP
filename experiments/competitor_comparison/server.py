@@ -10,9 +10,9 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import uvicorn
 from typing import Any
 
+import uvicorn
 from mcp.server import Server, ServerRequestContext
 from mcp.server.auth.provider import AccessToken
 from mcp.server.auth.settings import AuthSettings
