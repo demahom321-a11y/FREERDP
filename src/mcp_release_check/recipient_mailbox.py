@@ -136,7 +136,8 @@ class InvocationEpochMailbox:
             await self._settled.wait()
             self._received = True
             if self._settlement == "rejected":
-                assert self._settlement_verdict is not None
+                if self._settlement_verdict is None:
+                    raise RuntimeError("Rejected settlement is missing its authority verdict.")
                 raise RecipientResultRejected(self._settlement_verdict)
             if self._settlement != "sent":
                 raise RecipientDeliveryNotSent(
