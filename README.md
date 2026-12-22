@@ -6,7 +6,7 @@ MCP Release Check compares two saved MCP tool-catalog snapshots and answers two 
 
 It is not a generic manifest linter, live MCP scanner, or protocol conformance suite.
 
-> **Status: early alpha (0.1.0).** The snapshot format and findings are experimental and may change before 1.0. The repository was transparently repurposed on 2026-12-20 from an unrelated minimal RDP workflow. Earlier Git history is retained for provenance only and is not evidence of earlier MCP development or adoption.
+> **Status: early alpha (0.1.0a1 candidate).** The snapshot format and findings are experimental and may change before 1.0. This candidate is prepared on an unmerged review branch; no Git tag, GitHub Release, or PyPI publication has been made. The repository was transparently repurposed on 2026-12-20 from an unrelated minimal RDP workflow. Earlier Git history is retained for provenance only and is not evidence of earlier MCP development or adoption.
 
 ## Why this exists
 
