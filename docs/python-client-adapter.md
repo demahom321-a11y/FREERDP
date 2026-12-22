@@ -4,13 +4,13 @@
 
 ## Pin and install
 
-The integration is intentionally pinned to the official SDK release `mcp==2.4.1`:
+The installable `mcp-adapter` extra is pinned to `mcp==2.4.0`, the latest version currently available from PyPI. The adapter's fail-closed version allowlist covers only `2.4.0` and `2.4.1`. CI separately checks out the official SDK's `v2.4.1` source commit `8472c8a24364fe3015cae5948de5f58904edd708`, builds/installs both `mcp-types` and `mcp` from that checkout, and runs the integration suite against those exact source versions. This avoids publishing an optional dependency on a version that PyPI has not uploaded yet. See the [PyPI release page](https://pypi.org/project/mcp/) and [official SDK tag](https://github.com/modelcontextprotocol/python-sdk/tree/v2.4.1).
 
 ```bash
 python -m pip install "mcp-release-check[mcp-adapter]"
 ```
 
-The SDK's client middleware API is provisional and may change within a 2.x minor release. The adapter checks the installed version at construction and fails closed on any other version. Upgrade only with a reviewed source diff and a new integration-test run.
+The SDK's client middleware API is provisional and may change within a 2.x minor release. The adapter checks the installed version at construction and fails closed outside the explicitly tested 2.4.0/2.4.1 set. Keep the PyPI pin at 2.4.0 until the 2.4.1 distribution is actually published; then make a separate package-pin change after the source-based integration lane passes.
 
 ## Build a binding from trusted context
 
