@@ -25,7 +25,7 @@ MCP Release Check is an early Alpha. This roadmap is an engineering plan, not a 
 - [x] Define a bounded context-transition evidence bundle and offline verifier.
 - [x] Add an eight-case TypeScript SDK reconnect/cache-generation probe with fresh-write and explicit-invalidation controls.
 - [ ] Reproduce the behavior through an end-to-end Streamable HTTP client connection.
-- [x] Add an optional Python SDK adapter pinned to MCP SDK 2.4.1; disable SDK cache while middleware is the enforcement point.
+- [x] Add the optional Python SDK adapter with a fail-closed allowlist for 2.4.0/2.4.1; keep the installable PyPI extra on 2.4.0 until 2.4.1 is published, and validate the exact 2.4.1 source tag in CI. Disable SDK cache while middleware is the enforcement point.
 - [x] Bind host-supplied HMAC context fingerprints into each in-flight operation lease; keep token parsing and policy derivation outside the adapter.
 - [ ] Compare results with official SDK regression coverage and upstream maintainer feedback before claiming a general security issue.
 
@@ -40,7 +40,7 @@ This lane is experimental and does not change the existing snapshot comparator's
 - [ ] Validate the provisional SDK middleware integration against independent SDK releases and a real authorization provider.
 - [x] Treat stale mutating outcomes as unknown and block a second ambiguous send; require caller reconciliation, never blind retry.
 
-The pinned SDK coordinator probe runs as a required CI job alongside the Python matrix and Inspector end-to-end checks.
+The pinned TypeScript SDK coordinator probe runs as a CI job alongside the Python matrix and Inspector end-to-end checks. The Python adapter lane separately validates the 2.4.1 upstream source tag; PyPI distribution pinning remains gated on publication of that version.
 
 ## 0.2: make the evidence reproducible
 
