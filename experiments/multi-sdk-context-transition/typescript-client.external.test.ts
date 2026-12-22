@@ -96,6 +96,7 @@ describe('official TypeScript SDK Streamable HTTP context-transition probe', () 
                 client: 'typescript',
                 scenario_id: scenario.scenario_id,
                 sdk_version: packageMetadata.version,
+                sdk_commit: requiredEnv('MCPRC_TYPESCRIPT_SDK_COMMIT'),
                 protocol_revision: scenario.protocol_revision,
                 initial_epoch: start['epoch'],
                 transition_epoch: current['epoch'],
