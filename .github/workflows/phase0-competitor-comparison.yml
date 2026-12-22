@@ -1,11 +1,9 @@
 name: Phase 0 competitor comparison
 
-on:
+"on":
   pull_request:
     paths:
-      - ".github/workflows/phase0-competitor-comparison.yml"
       - "experiments/competitor_comparison/**"
-      - "experiments/false_public_lab/**"
       - "scripts/run_phase0_competitor_comparison.sh"
       - "scripts/summarize_phase0_competitor_comparison.py"
   workflow_dispatch:
@@ -15,9 +13,6 @@ permissions:
 
 jobs:
   competitor-comparison:
-    # Stored on the base feature branch so GitHub loads this workflow for the
-    # stacked comparison PR. Skip the parent false-public PoC PR itself.
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feat/phase0-competitor-comparison')
     name: Pinned MCP competitor comparison
     runs-on: ubuntu-latest
     timeout-minutes: 30
