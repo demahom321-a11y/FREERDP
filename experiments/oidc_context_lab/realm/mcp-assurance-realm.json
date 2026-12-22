@@ -112,7 +112,9 @@
     {
       "username": "alice",
       "enabled": true,
+      "email": "alice@mcp-assurance.example.test",
       "emailVerified": true,
+      "requiredActions": [],
       "attributes": {
         "tenant": ["tenant-a"],
         "policy_epoch": ["7"]
@@ -129,7 +131,9 @@
     {
       "username": "bob",
       "enabled": true,
+      "email": "bob@mcp-assurance.example.test",
       "emailVerified": true,
+      "requiredActions": [],
       "attributes": {
         "tenant": ["tenant-b"],
         "policy_epoch": ["9"]
