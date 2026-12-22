@@ -407,6 +407,14 @@ async def test_real_http_clients_with_verified_bearer_subjects_share_public_redi
 
     try:
         async with server.session_manager.run():
+            async with httpx2.AsyncClient(
+                transport=httpx2.ASGITransport(app=app),
+                base_url="http://127.0.0.1:8765",
+                headers={"Authorization": "Bearer unrecognized-phase0-token"},
+            ) as invalid_http:
+                denied = await invalid_http.post("/mcp", json={})
+                assert denied.status_code == 401
+
             async with (
                 httpx2.AsyncClient(
                     transport=httpx2.ASGITransport(app=app),
