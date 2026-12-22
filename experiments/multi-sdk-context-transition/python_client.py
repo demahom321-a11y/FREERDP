@@ -24,6 +24,19 @@ def parse_tool_json(result: Any) -> dict[str, Any]:
     raise AssertionError("MCP tool result did not contain a JSON text object")
 
 
+class StaleEpochResultError(RuntimeError):
+    """Raised when a tool result belongs to an earlier authorization epoch."""
+
+
+def recipient_epoch_guard(
+    result: dict[str, Any], current_epoch: Any
+) -> dict[str, Any]:
+    """Prevent application use of a result stamped with an older epoch."""
+    if result.get("issued_epoch") != current_epoch:
+        raise StaleEpochResultError("tool result belongs to a stale authorization epoch")
+    return result
+
+
 async def request_json(
     http: httpx2.AsyncClient, method: str, url: str
 ) -> dict[str, Any]:
@@ -74,16 +87,18 @@ async def run(base_url: str, scenario_path: Path, output_path: Path) -> None:
             current = parse_tool_json(
                 await client.call_tool(scenario["current_epoch_tool"], {})
             )
-            stale_rejected = stale["issued_epoch"] != current["epoch"]
-            if not stale_rejected:
-                raise AssertionError("stale result crossed the epoch gate")
+            try:
+                recipient_epoch_guard(stale, current["epoch"])
+            except StaleEpochResultError:
+                stale_rejected = True
+            else:
+                raise AssertionError("stale result crossed the recipient epoch gate")
 
             fresh = parse_tool_json(
                 await client.call_tool(scenario["fresh_tool"], {})
             )
-            fresh_accepted = fresh["issued_epoch"] == current["epoch"]
-            if not fresh_accepted:
-                raise AssertionError("current-epoch result was rejected")
+            recipient_epoch_guard(fresh, current["epoch"])
+            fresh_accepted = True
 
             evidence = {
                 "status": "PASS",
