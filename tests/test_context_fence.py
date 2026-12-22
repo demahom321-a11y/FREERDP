@@ -272,3 +272,4 @@ def test_commit_callback_cannot_reenter_a_context_transition() -> None:
     assert fence.binding == original
     final_verdict = fence.authorize_release(lease, boundary="cache_write")
     assert final_verdict.allowed
+
