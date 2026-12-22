@@ -253,6 +253,57 @@ describe('TasksExtension context lifecycle assurance', () => {
         });
     });
 
+    it('does not let a foreign context answer an outstanding task input request', async () => {
+        store = new InMemoryTaskStore();
+        const tasks = new TasksExtension(store, { principal: contextPrincipal });
+        const ownerPrincipal = principalForAuthInfo(authInfo(contextA));
+        const { taskId } = await store.create({ ttlMs: null, principal: ownerPrincipal });
+        const handle = store.handle(taskId);
+        const waitingForApproval = handle.requireInput({
+            approval: {
+                method: 'elicitation/create',
+                params: {
+                    message: 'Approve the release?',
+                    mode: 'form',
+                    requestedSchema: { type: 'object', properties: {} }
+                }
+            }
+        });
+
+        expect(await store.get(taskId, { principal: ownerPrincipal })).toMatchObject({
+            status: 'input_required',
+            inputRequests: { approval: {} }
+        });
+
+        const foreignContext = { ...contextA, tenant: 'tenant-b', policyEpoch: contextA.policyEpoch + 1 };
+        const injected = await rpc(
+            tasks,
+            'tasks/update',
+            { taskId, inputResponses: { approval: { action: 'accept', content: {} } } },
+            authInfo(foreignContext)
+        );
+        expect(injected.error).toMatchObject({
+            code: ProtocolErrorCode.InvalidParams,
+            message: 'Task not found'
+        });
+        expect(await store.get(taskId, { principal: ownerPrincipal })).toMatchObject({
+            status: 'input_required',
+            inputRequests: { approval: {} }
+        });
+
+        const accepted = await rpc(
+            tasks,
+            'tasks/update',
+            { taskId, inputResponses: { approval: { action: 'accept', content: {} } } },
+            authInfo(contextA)
+        );
+        expect(accepted.result).toMatchObject({ resultType: 'complete' });
+        await expect(waitingForApproval).resolves.toEqual({
+            approval: { action: 'accept', content: {} }
+        });
+        expect(await store.get(taskId, { principal: ownerPrincipal })).toMatchObject({ status: 'working' });
+    });
+
     it('fails closed when the host cannot establish a trusted principal', async () => {
         store = new InMemoryTaskStore();
         const tasks = new TasksExtension(store, { principal: contextPrincipal });
