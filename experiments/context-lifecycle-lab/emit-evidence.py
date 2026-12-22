@@ -28,6 +28,7 @@ UPSTREAM_SOURCES = (
 PROBE_FILES = (
     "experiments/context-lifecycle-lab/tasks-context-lifecycle.external.test.ts",
     "experiments/context-lifecycle-lab/events-context-lifecycle.external.test.ts",
+    "experiments/context-lifecycle-lab/events-sqlite-store.external.test.ts",
 )
 
 COPIED_PROBES = (
@@ -38,6 +39,10 @@ COPIED_PROBES = (
     (
         PROBE_FILES[1],
         "packages/server/test/ext/events/contextLifecycleAssurance.external.test.ts",
+    ),
+    (
+        PROBE_FILES[2],
+        "packages/server/test/ext/events/contextSqliteStoreAssurance.external.test.ts",
     ),
 )
 
@@ -51,6 +56,7 @@ TEST_CASES = (
     "events.policy_epoch_blocks_foreign_unsubscribe",
     "events.live_match_reauthorization_blocks_stale_epoch",
     "events.anonymous_webhook_subscription_is_rejected",
+    "events.sqlite_webhook_store_survives_child_process_read_and_extension_restart",
 )
 
 LIMITATIONS = (
@@ -168,7 +174,8 @@ def main() -> int:
             "command": (
                 "pnpm --filter @modelcontextprotocol/server test -- "
                 "test/ext/tasks/contextLifecycleAssurance.external.test.ts "
-                "test/ext/events/contextLifecycleAssurance.external.test.ts"
+                "test/ext/events/contextLifecycleAssurance.external.test.ts "
+                "test/ext/events/contextSqliteStoreAssurance.external.test.ts"
             ),
             "exit_status": 0,
             "test_cases": list(TEST_CASES),
