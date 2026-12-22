@@ -8,6 +8,7 @@ from typing import Any
 
 from experiments.competitor_comparison.server import (
     _authenticated_list_tools,
+    _authenticated_read_resource,
     _list_prompts,
     _list_resource_templates,
     _list_resources,
@@ -77,6 +78,35 @@ def test_authenticated_fixture_returns_principal_specific_catalogs_marked_public
     asyncio.run(exercise())
 
 
+def test_authenticated_fixture_returns_principal_specific_private_resource_results() -> None:
+    async def exercise() -> None:
+        def context(subject: str) -> Any:
+            return SimpleNamespace(
+                request=SimpleNamespace(
+                    user=SimpleNamespace(
+                        access_token=SimpleNamespace(subject=subject),
+                    )
+                )
+            )
+
+        tenant_a = await _authenticated_read_resource(
+            context("tenant-a-subject"),
+            ReadResourceRequestParams(uri="phase0://resource/private"),
+        )
+        tenant_b = await _authenticated_read_resource(
+            context("tenant-b-subject"),
+            ReadResourceRequestParams(uri="phase0://resource/private"),
+        )
+
+        assert tenant_a.cache_scope == tenant_b.cache_scope == "private"
+        assert tenant_a.ttl_ms == tenant_b.ttl_ms == 30_000
+        assert tenant_a.contents[0].text == "private-resource-for-tenant-a"
+        assert tenant_b.contents[0].text == "private-resource-for-tenant-b"
+        assert tenant_a.contents[0].text != tenant_b.contents[0].text
+
+    asyncio.run(exercise())
+
+
 def test_authenticated_fixture_requires_a_verified_subject() -> None:
     async def exercise() -> None:
         missing_user = SimpleNamespace(request=SimpleNamespace(user=None))
@@ -91,6 +121,10 @@ def test_authenticated_fixture_requires_a_verified_subject() -> None:
         for ctx in (missing_user, unknown_user):
             try:
                 await _authenticated_list_tools(ctx, None)
+                await _authenticated_read_resource(
+                    ctx,
+                    ReadResourceRequestParams(uri="phase0://resource/private"),
+                )
             except RuntimeError:
                 continue
             raise AssertionError("An absent or unrecognized principal was accepted.")
