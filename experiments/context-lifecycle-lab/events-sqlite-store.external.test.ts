@@ -188,6 +188,7 @@ describe('EventsExtension SQLite webhook-store restart assurance', () => {
         let replacementStore: SQLiteWebhookSubscriptionStore | undefined;
         try {
             originalStore = new SQLiteWebhookSubscriptionStore(databasePath);
+            chmodSync(databasePath, 0o600);
         const secret = generateWebhookSecret();
         const originalSender = recordingSender();
         const originalEvents = new EventsExtension({
