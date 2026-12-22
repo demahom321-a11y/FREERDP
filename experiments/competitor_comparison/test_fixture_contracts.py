@@ -9,8 +9,8 @@ from typing import Any
 from experiments.competitor_comparison.server import (
     _authenticated_list_tools,
     _list_prompts,
-    _list_resources,
     _list_resource_templates,
+    _list_resources,
     _public_list_tools,
     _read_resource,
 )
