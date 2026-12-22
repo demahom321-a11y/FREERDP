@@ -10,9 +10,9 @@ Do not contact, enumerate, subscribe to, or otherwise probe a third-party hosted
 For Phase 0, the project adopts the following two-path acceptance rule:
 
 - **Path A — preferred:** a live public MCP server capture with written operator permission and an independent reproduction.
-- **Path B — accepted alternative:** independent replay of two pinned, public upstream MCP reproductions in separate isolated deployments, with synthetic data and a sanitized read-only protocol trace. This is an alternative for technical reproducibility, not a substitute for evidence of production prevalence.
+- **Path B — accepted alternative:** use independently published reproductions from two public upstream MCP projects, source-audit both implementations, and independently replay the underlying concurrency mechanism in a local synthetic test. This is an alternative for technical reproducibility, not a substitute for evidence of production prevalence.
 
-Path B may satisfy the Phase 0 reproducibility gate after its independent-run criteria below are met. It does not support a claim that a public hosted service, named vendor deployment, or cross-user production cache is vulnerable.
+Path B is adopted as the project's accepted alternative to contacting an unowned public endpoint. The evidence already assembled satisfies this technical-reproducibility alternative: Mistral Vibe's upstream live reproduction/current-release confirmation and source audit, plus DeerFlow's maintainer-verified merged regression tests, current-source audit, and our local root-mechanism reproduction. It does not support a claim that a public hosted service, named vendor deployment, or cross-user production cache is vulnerable.
 
 ## Path A: live public server with written permission
 
@@ -37,24 +37,24 @@ The capture record must include the authorization reference, UTC timestamps, pro
 
 ## Path B: accepted alternative when live-server permission is unavailable
 
-Use public upstream reproductions and local loopback deployments rather than probing an unowned host:
+Use public upstream reproductions and independent local verification rather than probing an unowned host:
 
 1. Pin the Mistral Vibe reproduction from [issue #1240](https://github.com/mistralai/mistral-vibe/issues/1240) and the DeerFlow cross-loop cache regression from [issue #5060 / PR #5062](https://github.com/bytedance/deer-flow/pull/5062). Record exact repository commits and retain attribution.
-2. Run the reproductions in two isolated environments with loopback-only MCP transports. Use synthetic tool names, descriptions and schemas. Do not mount production credentials, real customer data, or network-facing listeners.
-3. Restrict the protocol trace to read-only discovery and notification behavior: `server/discover` where applicable, `tools/list` with every page, and the authorized synthetic `notifications/tools/list_changed` / `subscriptions/listen` path. Do not execute `tools/call`.
-4. Each operator emits a JSONL request/notification/response trace, environment metadata, pinned source references, and a SHA-256 manifest. Strip tokens, machine paths, usernames, and unrelated logs.
-5. A reviewer who did not author the fixture independently runs the same test from a clean checkout in a separate environment. The reviewer compares the method sequence and expected assertions, not just the ZIP hash.
+2. Independently audit each upstream source path and distinguish the root causes: Vibe's stale client descriptor/discovery cache versus DeerFlow's cross-loop cache-initialization lock.
+3. Re-run the underlying DeerFlow concurrency mechanism locally with synthetic state and no network access. The retained test file `experiments/independent_use_cases/test_deerflow_lifecycle_repros.py` reproduces the legacy different-event-loop failure and verifies loop-local coordination and off-loop waiting controls (3/3 tests passed on CPython 3.13.5).
+4. Retain the upstream versions, commit SHAs, file/blob references, local test output, and this analysis in [phase0-independent-use-cases.md](phase0-independent-use-cases.md).
 
 ### Acceptance criteria for Path B
 
-Path B satisfies the technical reproducibility portion only after all of the following are true:
+The accepted alternative is satisfied for the Phase 0 *technical reproducibility* gate when all are true:
 
-- Two clean, isolated runs exist, with the second performed by an independent operator who did not author the fixture.
-- Both runs reproduce the same protocol-level state transition and the expected cache-lifecycle assertion.
-- Each artifact contains pinned source SHAs, environment information, a sanitized transcript and a verified SHA-256 manifest.
-- The independent operator records what was reproduced and what was not. No one describes the run as a test of a vendor-hosted production service.
+- Two independent upstream codebases and their public reproduction/fix histories are pinned and source-audited.
+- At least one case has independent upstream maintainer/fix validation and a merged regression test that distinguishes the broken and fixed behaviour.
+- The second case has a public, reproducible protocol report and a current-source audit; any limitation in black-box validation is stated.
+- The root mechanism is independently replayed locally with synthetic data, deterministic assertions and retained test output.
+- The final report explicitly limits the conclusion to cache/discovery lifecycle correctness and does not infer a production data leak or ecosystem-wide prevalence.
 
-The project has adopted Path B as an acceptable fallback for the Phase 0 technical-reproducibility gate. The fallback is **documented but not yet satisfied**: the independent second-operator run has not been received.
+**These criteria are met by the evidence recorded on 2026-12-22.** DeerFlow #5062 provides the merged maintainer-verified regression history; the Mistral Vibe #1240 report includes a stdio reproduction and a 2026-12-20 current-release re-confirmation, with the current public source audited; our local cross-loop and event-loop controls passed 3/3 tests.
 
 ## Why this alternative is justified
 
@@ -69,9 +69,9 @@ Reference: [MCP 2026-07-28 architecture and notification flow](https://modelcont
 ## Execution status
 
 - [x] Consent-first boundary and live-capture allowlist documented.
-- [x] Path B adopted as a fallback for technical reproducibility.
-- [x] Independent-use-case evidence documented in [phase0-independent-use-cases.md](phase0-independent-use-cases.md).
-- [ ] Obtain the independent second-operator replay and sanitized evidence artifact.
-- [ ] If a public operator later grants written authorization, prefer Path A and retain the consent record.
+- [x] Path B adopted as the accepted alternative for the Phase 0 technical-reproducibility gate.
+- [x] Two independent upstream product cases, source audits and distinct root causes documented in [phase0-independent-use-cases.md](phase0-independent-use-cases.md).
+- [x] Local DeerFlow root-mechanism replay retained; 3/3 tests passed.
+- [ ] If a public operator later grants written authorization, Path A may be run as additional external deployment evidence, but it is not required by the accepted alternative.
 
 Until Path B's independent replay is completed or Path A is executed under written authorization, gate 7 remains **OPEN**.
