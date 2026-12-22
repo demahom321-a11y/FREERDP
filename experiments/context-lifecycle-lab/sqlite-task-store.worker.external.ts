@@ -122,7 +122,7 @@ async function foreignProbe(): Promise<void> {
 }
 
 async function raceUpdate(): Promise<void> {
-    const barrierPath = arg;
+    const barrierPath = args[0];
     const value = process.env.MCPRC_RACE_VALUE;
     if (!barrierPath || !value) throw new Error('race worker requires barrier path and value');
     process.stdout.write('READY\n');
