@@ -80,9 +80,7 @@ class VerifiedOIDCContext:
                 hmac_key, "server_identity", server_identity
             ),
             protocol_revision=_PROTOCOL_REVISION,
-            tool_catalog_fingerprint=context_fingerprint(
-                hmac_key, "tool_catalog", tool_catalog
-            ),
+            tool_catalog_fingerprint=context_fingerprint(hmac_key, "tool_catalog", tool_catalog),
         )
 
 
