@@ -249,6 +249,7 @@ def test_invalid_release_boundary_is_rejected():
     with pytest.raises(ValueError, match="unsupported release boundary"):
         fence.authorize_release(lease, boundary="send_token")
 
+
 def test_commit_callback_cannot_reenter_a_context_transition() -> None:
     original = binding()
     fence = ContextEpochFence(original)
