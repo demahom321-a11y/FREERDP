@@ -241,6 +241,7 @@ class ContextEpochFence:
             if not verdict.allowed:
                 return verdict, None
 
+            previous_commit_thread_id = self._commit_thread_id
             self._commit_thread_id = threading.get_ident()
             try:
                 result = commit()
@@ -251,7 +252,7 @@ class ContextEpochFence:
                     raise TypeError("commit callback must be synchronous and local")
                 return verdict, result
             finally:
-                self._commit_thread_id = None
+                self._commit_thread_id = previous_commit_thread_id
 
     def finish_operation(self, lease: OperationLease) -> bool:
         """Retire an operation lease after it has been released or discarded."""
