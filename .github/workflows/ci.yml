@@ -301,4 +301,5 @@ jobs:
           name: phase0-competitor-comparison-${{ github.sha }}
           path: ${{ github.workspace }}/phase0-competitor-comparison/
           if-no-files-found: warn
+          include-hidden-files: false
           retention-days: 30

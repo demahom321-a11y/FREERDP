@@ -58,7 +58,7 @@ environment = {
     "protocol_revision": "2026-07-28",
 }
 Path(sys.argv[1]).write_text(
-    json.dumps(environment, indent=2, sort_keys=True) + "\\n",
+    json.dumps(environment, indent=2, sort_keys=True) + "\n",
     encoding="utf-8",
 )
 redis_client.close()
