@@ -1,0 +1,162 @@
+name: MCP cross-SDK context transition assurance
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - ".github/workflows/context-cross-sdk-assurance.yml"
+      - "experiments/multi-sdk-context-transition/**"
+  pull_request:
+    paths:
+      - ".github/workflows/context-cross-sdk-assurance.yml"
+      - "experiments/multi-sdk-context-transition/**"
+
+permissions:
+  contents: read
+
+jobs:
+  cross-sdk-transition:
+    name: Python, TypeScript and Rust clients over Streamable HTTP
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      MCPRC_BASE_URL: http://127.0.0.1:8765
+      MCPRC_SCENARIO_PATH: \${{ github.workspace }}/experiments/multi-sdk-context-transition/scenario.json
+      MCPRC_PYTHON_SDK_COMMIT: 8472c8a24364fe3015cae5948de5f58904edd708
+      MCPRC_TYPESCRIPT_SDK_COMMIT: fae78de4b96fac9a5999e8dbbaf089750e60461f
+      MCPRC_RUST_SDK_COMMIT: f774ca2dc7751f14f4add88c7c1d02b87f15c491
+      MCPRC_PYTHON_SDK_ROOT: \${{ github.workspace }}/vendor/python-sdk
+      MCPRC_TYPESCRIPT_SDK_ROOT: \${{ github.workspace }}/vendor/typescript-sdk
+      MCPRC_RUST_SDK_ROOT: \${{ github.workspace }}/vendor/rust-sdk
+
+    steps:
+      - name: Check out MCP Release Check
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out pinned official Python SDK source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: modelcontextprotocol/python-sdk
+          ref: 8472c8a24364fe3015cae5948de5f58904edd708
+          path: vendor/python-sdk
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out pinned official TypeScript SDK source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: modelcontextprotocol/typescript-sdk
+          ref: fae78de4b96fac9a5999e8dbbaf089750e60461f
+          path: vendor/typescript-sdk
+          persist-credentials: false
+
+      - name: Check out pinned official Rust SDK source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: modelcontextprotocol/rust-sdk
+          ref: f774ca2dc7751f14f4add88c7c1d02b87f15c491
+          path: vendor/rust-sdk
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install the pinned official Python SDK
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e vendor/python-sdk
+          python -c "import mcp, uvicorn; print('Python SDK:', mcp.__file__); print('Uvicorn:', uvicorn.__version__)"
+
+      - name: Start the shared Streamable HTTP fixture
+        run: |
+          set -euo pipefail
+          mkdir -p .cross-sdk-evidence
+          nohup python experiments/multi-sdk-context-transition/server.py \
+            --port 8765 > .cross-sdk-evidence/fixture.log 2>&1 &
+          echo $! > .cross-sdk-evidence/fixture.pid
+          python - <<'PY'
+          import time
+          import urllib.request
+
+          for _ in range(120):
+              try:
+                  with urllib.request.urlopen("http://127.0.0.1:8765/health", timeout=1) as response:
+                      if response.status == 200:
+                          print("Shared MCP fixture is ready.")
+                          break
+              except Exception:
+                  time.sleep(0.25)
+          else:
+              raise SystemExit("Shared MCP fixture did not become ready.")
+          PY
+
+      - name: Run the official Python SDK client
+        run: |
+          python experiments/multi-sdk-context-transition/python_client.py \
+            --base-url "$MCPRC_BASE_URL" \
+            --scenario "$MCPRC_SCENARIO_PATH" \
+            --output .cross-sdk-evidence/python.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.22.1"
+
+      - name: Install pinned pnpm
+        run: npm install --global pnpm@10.26.1
+
+      - name: Install the pinned official TypeScript SDK workspace
+        working-directory: vendor/typescript-sdk
+        run: pnpm install --frozen-lockfile
+
+      - name: Add and run the external TypeScript client probe
+        working-directory: vendor/typescript-sdk
+        env:
+          MCPRC_BASE_URL: \${{ env.MCPRC_BASE_URL }}
+          MCPRC_SCENARIO_PATH: \${{ env.MCPRC_SCENARIO_PATH }}
+          MCPRC_TYPESCRIPT_SDK_COMMIT: \${{ env.MCPRC_TYPESCRIPT_SDK_COMMIT }}
+          MCPRC_TS_EVIDENCE_OUT: \${{ github.workspace }}/.cross-sdk-evidence/typescript.json
+        run: |
+          set -euo pipefail
+          cp "$GITHUB_WORKSPACE/experiments/multi-sdk-context-transition/typescript-client.external.test.ts" \
+            packages/client/test/client/contextFenceMultiSdk.external.test.ts
+          pnpm --filter @modelcontextprotocol/client test -- test/client/contextFenceMultiSdk.external.test.ts
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Run the official Rust SDK client
+        env:
+          MCPRC_BASE_URL: \${{ env.MCPRC_BASE_URL }}
+          MCPRC_SCENARIO_PATH: \${{ env.MCPRC_SCENARIO_PATH }}
+          MCPRC_RUST_EVIDENCE_OUT: \${{ github.workspace }}/.cross-sdk-evidence/rust.json
+          MCPRC_RUST_SDK_COMMIT: \${{ env.MCPRC_RUST_SDK_COMMIT }}
+        run: cargo run --manifest-path experiments/multi-sdk-context-transition/rust-client/Cargo.toml
+
+      - name: Verify the shared scenario and emit evidence manifest
+        run: |
+          set -euo pipefail
+          python experiments/multi-sdk-context-transition/emit-evidence.py \
+            --repo-root "$GITHUB_WORKSPACE" \
+            --python-sdk-root "$MCPRC_PYTHON_SDK_ROOT" \
+            --typescript-sdk-root "$MCPRC_TYPESCRIPT_SDK_ROOT" \
+            --rust-sdk-root "$MCPRC_RUST_SDK_ROOT" \
+            --output "$GITHUB_WORKSPACE/.cross-sdk-evidence/cross-sdk-transition-evidence.json"
+          cp experiments/multi-sdk-context-transition/rust-client/Cargo.lock \
+            .cross-sdk-evidence/rust-client-Cargo.lock
+          sha256sum .cross-sdk-evidence/cross-sdk-transition-evidence.json \
+            > .cross-sdk-evidence/cross-sdk-transition-evidence.sha256
+
+      - name: Upload source-pinned cross-SDK evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mcp-cross-sdk-transition-\${{ github.sha }}
+          path: \${{ github.workspace }}/.cross-sdk-evidence/
+          if-no-files-found: warn
+          retention-days: 30
