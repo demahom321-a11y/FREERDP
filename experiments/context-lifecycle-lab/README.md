@@ -33,13 +33,14 @@ The Tasks probe tests the boundary between the SDK's default principal policy an
 
 ### Events
 
-The Events probe exercises the SDK's real webhook subscription store and delivery path:
+The Events probe exercises the SDK's real poll lease, webhook subscription store and delivery path:
 
-1. It creates webhook subscriptions under two distinct authorization contexts and verifies the SDK derives distinct subscription IDs.
-2. It uses the host event `match` callback to route a tenant-scoped event only to its intended principal.
-3. It verifies the delivered webhook's HMAC signature using the subscription secret.
-4. It demonstrates that a later policy epoch cannot use the client protocol to unsubscribe an earlier epoch's subscription, which can remain live until the host revokes or gates it.
-5. It verifies that the event `match` callback can consult a live authorization registry and block delivery to an old-epoch subscription after policy changes.
+1. It creates poll leases under two distinct authorization contexts, publishes an event for A, and verifies that A receives it while B receives nothing.
+2. It creates webhook subscriptions under two distinct authorization contexts and verifies the SDK derives distinct subscription IDs.
+3. It uses the host event `match` callback to route a tenant-scoped event only to its intended principal.
+4. It verifies the delivered webhook's HMAC signature using the subscription secret.
+5. It demonstrates that a later policy epoch cannot use the client protocol to unsubscribe an earlier epoch's subscription, which can remain live until the host revokes or gates it.
+6. It verifies that the event `match` callback can consult a live authorization registry and block delivery to an old-epoch subscription after policy changes.
 7. It verifies that webhook subscription creation without a principal is rejected before any webhook send is attempted.
 
 The test sender is an in-memory recorder. It echoes the SDK's endpoint-verification challenge and records event deliveries; it does not make outbound network requests.
