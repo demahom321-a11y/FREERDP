@@ -112,6 +112,8 @@
     {
       "username": "alice",
       "enabled": true,
+      "firstName": "Alice",
+      "lastName": "Test",
       "email": "alice@mcp-assurance.example.test",
       "emailVerified": true,
       "requiredActions": [],
@@ -131,6 +133,8 @@
     {
       "username": "bob",
       "enabled": true,
+      "firstName": "Bob",
+      "lastName": "Test",
       "email": "bob@mcp-assurance.example.test",
       "emailVerified": true,
       "requiredActions": [],
