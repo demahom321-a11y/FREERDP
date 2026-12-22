@@ -241,7 +241,10 @@ describe('SQLite TaskStore independent-worker assurance', () => {
         const barrierPath = join(directory, 'start-race');
         const store = openStore(databasePath);
         const task = await store.create({ ttlMs: null, principal: OWNER });
-        await store.requestInput(task.taskId, approvalRequest, { principal: OWNER });
+        const inputLease = await store.claimLease(task.taskId, 'race-input-owner', { principal: OWNER }, 10_000);
+        expect(inputLease).toBeDefined();
+        expect(await store.requestInputWithLease(inputLease!, approvalRequest, { principal: OWNER })).toBe(true);
+        expect(await store.releaseLease(inputLease!, { principal: OWNER })).toBe(true);
         store.close();
         chmodSync(databasePath, 0o600);
 
@@ -264,14 +267,16 @@ describe('SQLite TaskStore independent-worker assurance', () => {
 
         const reopened = openStore(databasePath);
         expect(await reopened.get(task.taskId, { principal: OWNER })).toMatchObject({ status: 'working' });
-        const responses = await reopened.takeInputResponses(task.taskId, { principal: OWNER });
+        const settleLease = await reopened.claimLease(task.taskId, 'race-settler', { principal: OWNER }, 1_000);
+        expect(settleLease).toBeDefined();
+        const responses = await reopened.takeInputResponsesWithLease(settleLease!, { principal: OWNER });
         const winner = responses?.approval;
         expect(winner?.action).toBe('accept');
         expect(['left-worker', 'right-worker']).toContain(winner?.content?.['choice']);
-        expect(await reopened.takeInputResponses(task.taskId, { principal: OWNER })).toBeUndefined();
-        await reopened.complete(task.taskId, { content: [{ type: 'text', text: 'race settled' }] }, {
-            principal: OWNER
-        });
+        expect(await reopened.takeInputResponsesWithLease(settleLease!, { principal: OWNER })).toBeUndefined();
+        expect(await reopened.completeWithLease(settleLease!, {
+            content: [{ type: 'text', text: 'race settled' }]
+        }, { principal: OWNER })).toBe(true);
         expect(await reopened.get(task.taskId, { principal: OWNER })).toMatchObject({ status: 'completed' });
         reopened.close();
         passedCases += 1;
