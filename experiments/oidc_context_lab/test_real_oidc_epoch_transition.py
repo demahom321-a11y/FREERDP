@@ -57,8 +57,9 @@ def _post_form(url: str, values: dict[str, str]) -> dict[str, Any]:
                 error_payload = json.loads(exc.read(16 * 1024))
             except (json.JSONDecodeError, OSError):
                 error_payload = {}
-            description = error_payload.get("error_description") if isinstance(error_payload, dict) else None
-            error_code = error_payload.get("error") if isinstance(error_payload, dict) else None
+            safe_error = error_payload if isinstance(error_payload, dict) else {}
+            description = safe_error.get("error_description")
+            error_code = safe_error.get("error")
             raise AssertionError(
                 f"OIDC token endpoint returned HTTP {exc.code}: "
                 f"{error_code or 'unknown_error'}; "
