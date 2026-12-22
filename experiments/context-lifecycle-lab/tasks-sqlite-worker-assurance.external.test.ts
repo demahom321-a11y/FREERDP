@@ -428,6 +428,43 @@ describe('SQLite TaskStore independent-worker assurance', () => {
     });
 
 
+
+
+    it('adds lease columns when opening a database created by the previous TaskStore schema', async () => {
+        const directory = mkdtempSync(join(tmpdir(), 'mcp-tasks-schema-upgrade-'));
+        directories.push(directory);
+        const databasePath = join(directory, 'tasks.sqlite');
+        const legacy = new DatabaseSync(databasePath);
+        legacy.exec(
+            'CREATE TABLE mcp_tasks (' +
+                'task_id TEXT PRIMARY KEY NOT NULL, ' +
+                'principal_hash TEXT, context_json TEXT, client_capabilities_json TEXT, ' +
+                "status TEXT NOT NULL CHECK (status IN ('working','input_required','completed','failed','cancelled')), " +
+                'status_message TEXT, created_at INTEGER NOT NULL, last_updated_at INTEGER NOT NULL, ' +
+                'ttl_ms INTEGER, poll_interval_ms INTEGER, pending_requests_json TEXT, ' +
+                'pending_responses_json TEXT, input_responses_json TEXT, ' +
+                "used_input_keys_json TEXT NOT NULL DEFAULT '[]', result_json TEXT, error_json TEXT" +
+                ') STRICT;'
+        );
+        legacy.close();
+
+        const upgraded = openStore(databasePath);
+        const task = await upgraded.create({ ttlMs: null, principal: OWNER });
+        const lease = await upgraded.claimLease(task.taskId, 'upgraded-worker', { principal: OWNER }, 500);
+        expect(lease).toMatchObject({ fencingToken: 1, attempt: 1 });
+        const inspect = new DatabaseSync(databasePath, { readOnly: true });
+        const columns = inspect.prepare('PRAGMA table_info(mcp_tasks)').all() as Array<{ name: string }>;
+        expect(columns.map(column => column.name)).toEqual(expect.arrayContaining([
+            'worker_owner',
+            'lease_until',
+            'fencing_token',
+            'attempt_count'
+        ]));
+        inspect.close();
+        upgraded.close();
+        passedCases += 1;
+    });
+
     afterAll(() => {
         const outputPath = process.env['MCPRC_SQLITE_TASK_EVIDENCE_OUT'];
         if (outputPath === undefined) return;
@@ -437,14 +474,14 @@ describe('SQLite TaskStore independent-worker assurance', () => {
         const evidence = {
             format: 'mcp-context-lifecycle.sqlite-task-worker-evidence',
             schema_version: 1,
-            status: passedCases === 5 ? 'PASS' : 'FAIL',
-            test_case_count: 5,
+            status: passedCases === 6 ? 'PASS' : 'FAIL',
+            test_case_count: 6,
             passed_case_count: passedCases,
             sdk_repository: 'modelcontextprotocol/typescript-sdk',
             sdk_commit: process.env['MCPRC_SDK_COMMIT'] ?? 'UNPINNED',
             sdk_package_version: packageMetadata.version,
             node_version: process.version,
-            scenario: 'restart, principal isolation, first-answer-wins, lease expiry, fencing, SIGKILL recovery',
+            scenario: 'restart, principal isolation, first-answer-wins, lease expiry, fencing, SIGKILL recovery, legacy schema upgrade',
             source_sha256: {
                 adapter: sha256File(ADAPTER_FILE),
                 worker: sha256File(WORKER),
