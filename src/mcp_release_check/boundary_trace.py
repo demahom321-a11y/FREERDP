@@ -23,7 +23,7 @@ _DIGEST = re.compile(r"^[0-9a-f]{64}$")
 _IDENTIFIER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")
 _METHOD = re.compile(r"^[a-z][A-Za-z0-9._/-]{0,127}$")
 _REASON = re.compile(r"^[a-z][a-z0-9_.-]{0,63}$")
-_STAGE_ORDER: Final[tuple["TraceStage", ...]]
+_STAGE_ORDER: Final[tuple[TraceStage, ...]]
 
 
 class TraceStage(StrEnum):
@@ -119,7 +119,10 @@ class BoundaryRequest:
         _require_text(self.request_id, "request_id")
         if not isinstance(self.method, str) or not _METHOD.fullmatch(self.method):
             raise ValueError("method must be a bounded MCP method identifier")
-        if not isinstance(self.transport, str) or self.transport not in {"stdio", "streamable_http"}:
+        if not isinstance(self.transport, str) or self.transport not in {
+            "stdio",
+            "streamable_http",
+        }:
             raise ValueError("transport must be 'stdio' or 'streamable_http'")
         if self.tool_name is not None:
             _require_text(self.tool_name, "tool_name")
@@ -190,7 +193,9 @@ class BoundaryTrace:
             raise ValueError("each trace stage may appear at most once")
         order = tuple(_STAGE_ORDER.index(stage) for stage in stages)
         if order != tuple(sorted(order)):
-            raise ValueError("observations must follow cache_gateway, server_authorization, recipient order")
+            raise ValueError(
+                "observations must follow cache_gateway, server_authorization, recipient order"
+            )
         sequences = tuple(item.sequence for item in observations)
         if sequences != tuple(sorted(sequences)) or len(set(sequences)) != len(sequences):
             raise ValueError("observation sequence values must be strictly increasing")
@@ -256,7 +261,7 @@ class BoundaryTrace:
         return hashlib.sha256(self.to_json().encode("utf-8")).hexdigest()
 
     @classmethod
-    def from_json(cls, document: str) -> "BoundaryTrace":
+    def from_json(cls, document: str) -> BoundaryTrace:
         """Parse only the versioned allowlist; reject duplicate and unknown fields."""
         if not isinstance(document, str):
             raise TypeError("document must be text")
@@ -279,7 +284,15 @@ class BoundaryTrace:
             raise ValueError("boundary trace must be a JSON object")
         _exact_fields(
             payload,
-            {"format", "schema_version", "trace_id", "context", "request", "observations", "status"},
+            {
+                "format",
+                "schema_version",
+                "trace_id",
+                "context",
+                "request",
+                "observations",
+                "status",
+            },
             "trace",
         )
         schema_version = payload["schema_version"]
