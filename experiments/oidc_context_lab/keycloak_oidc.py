@@ -25,7 +25,7 @@ from starlette.responses import JSONResponse
 
 from mcp_release_check.context_fence import ContextBinding
 from mcp_release_check.fingerprints import context_fingerprint
-from mcp_release_check.sqlite_fence import SQLiteContextEpochFence
+from mcp_release_check.sqlite_fence import ActiveDeliveryGateError, SQLiteContextEpochFence
 
 _POLICY_EPOCH = re.compile(r"^(0|[1-9][0-9]{0,18})$")
 _TOKEN_ALGORITHM = "RS256"
@@ -42,10 +42,6 @@ class OIDCTokenRejected(ValueError):
 
 class OIDCProviderUnavailable(RuntimeError):
     """The configured identity provider could not serve signing keys."""
-
-
-class StalePolicyEpoch(ValueError):
-    """A signed token predates the host's authoritative permission revision."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -315,7 +311,15 @@ class OIDCContextMiddleware:
             )(scope, receive, send)
             return
 
-        transition = self.fence.transition(self.verifier.context_binding(context))
+        try:
+            transition = self.fence.transition(self.verifier.context_binding(context))
+        except ActiveDeliveryGateError:
+            await JSONResponse(
+                {"error": "context_transition_pending"},
+                status_code=HTTPStatus.CONFLICT,
+            )(scope, receive, send)
+            return
+
         state = scope.setdefault("state", {})
         state["mcp_verified_context"] = context
         state["mcp_epoch"] = transition.current_epoch
