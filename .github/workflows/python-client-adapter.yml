@@ -40,7 +40,7 @@ permissions:
 
 jobs:
   python-client-adapter:
-    name: Python 3.12 with official MCP SDK 2.4.0
+    name: Python 3.12 with official MCP SDK 2.4.1
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
