@@ -28,18 +28,14 @@ class StaleEpochResultError(RuntimeError):
     """Raised when a tool result belongs to an earlier authorization epoch."""
 
 
-def recipient_epoch_guard(
-    result: dict[str, Any], current_epoch: Any
-) -> dict[str, Any]:
+def recipient_epoch_guard(result: dict[str, Any], current_epoch: Any) -> dict[str, Any]:
     """Prevent application use of a result stamped with an older epoch."""
     if result.get("issued_epoch") != current_epoch:
         raise StaleEpochResultError("tool result belongs to a stale authorization epoch")
     return result
 
 
-async def request_json(
-    http: httpx2.AsyncClient, method: str, url: str
-) -> dict[str, Any]:
+async def request_json(http: httpx2.AsyncClient, method: str, url: str) -> dict[str, Any]:
     response = await http.request(method, url)
     response.raise_for_status()
     payload = response.json()
@@ -56,20 +52,14 @@ async def run(base_url: str, scenario_path: Path, output_path: Path) -> None:
             streamable_http_client(f"{base_url}/mcp"),
             mode=scenario["protocol_revision"],
         ) as client:
-            start = parse_tool_json(
-                await client.call_tool(scenario["current_epoch_tool"], {})
-            )
+            start = parse_tool_json(await client.call_tool(scenario["current_epoch_tool"], {}))
             if start["epoch"] != scenario["initial_epoch"]:
                 raise AssertionError("fixture did not start at the expected epoch")
 
-            stale_task = asyncio.create_task(
-                client.call_tool(scenario["stale_tool"], {})
-            )
+            stale_task = asyncio.create_task(client.call_tool(scenario["stale_tool"], {}))
             held = False
             for _ in range(100):
-                snapshot = await request_json(
-                    control, "GET", f"{base_url}/control/status"
-                )
+                snapshot = await request_json(control, "GET", f"{base_url}/control/status")
                 if snapshot["held"]:
                     held = True
                     break
@@ -77,16 +67,12 @@ async def run(base_url: str, scenario_path: Path, output_path: Path) -> None:
             if not held:
                 raise TimeoutError("fixture did not receive the held tool call")
 
-            changed = await request_json(
-                control, "POST", f"{base_url}/control/transition"
-            )
+            changed = await request_json(control, "POST", f"{base_url}/control/transition")
             if changed["epoch"] != scenario["transition_epoch"]:
                 raise AssertionError("fixture transition epoch did not match scenario")
 
             stale = parse_tool_json(await stale_task)
-            current = parse_tool_json(
-                await client.call_tool(scenario["current_epoch_tool"], {})
-            )
+            current = parse_tool_json(await client.call_tool(scenario["current_epoch_tool"], {}))
             try:
                 recipient_epoch_guard(stale, current["epoch"])
             except StaleEpochResultError:
@@ -94,9 +80,7 @@ async def run(base_url: str, scenario_path: Path, output_path: Path) -> None:
             else:
                 raise AssertionError("stale result crossed the recipient epoch gate")
 
-            fresh = parse_tool_json(
-                await client.call_tool(scenario["fresh_tool"], {})
-            )
+            fresh = parse_tool_json(await client.call_tool(scenario["fresh_tool"], {}))
             recipient_epoch_guard(fresh, current["epoch"])
             fresh_accepted = True
 
