@@ -2,7 +2,7 @@
 
 **Snapshot date:** 2026-12-22  
 **Product scope under evaluation:** MCP Cache Boundary Lab experiments, kept separate from the current MCP Release Check identity on main.  
-**Status:** Three independent client-side use cases are documented; the official Python SDK has passed in-memory and Redis-backed cache integration tests. A further test now characterizes cross-client stale-write resurrection over a shared Redis store and is awaiting CI. Phase 0 remains open because there is no maintainer validation from the target teams, no real server response mislabelled public, and no production gateway review.
+**Status:** Three independently reported client-product use cases are documented. The official Python SDK now passes in-memory, Redis-backed, and authenticated Streamable HTTP end-to-end tests across two test principals. Full CI is green on the latest PR head. Phase 0 remains open because no human engineering maintainer has validated the findings, no external deployment has supplied a false-public response, and the controlled competitor comparison is not yet run.
 
 ## 1. Independent ecosystem use cases
 
@@ -48,32 +48,53 @@ SEP-2549 defines the meaning of public and private cache scopes:
 
 Reference: [SEP-2549: TTL for list results](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2549-TTL-for-list-results.md).
 
-A local-only PoC is included in this branch:
+The pinned Python MCP SDK 2.4.0 documentation makes the trust boundary explicit: even public entries remain partitioned by default; enabling `share_public=True` trusts the server's classification for every partition sharing the store, and a per-tenant response wrongly marked public can be served to other tenants. It also documents that on a shared store, one client can write back a co-tenant entry after an eviction it did not observe, and accepts that race window subject to the SDK's TTL cap. See [SDK cache guidance, v2.4.0, lines 94-111](https://github.com/modelcontextprotocol/python-sdk/blob/v2.4.0/docs/client/caching.md#L94-L111).
 
-- Domain-separated HMAC fingerprints are used for server identity, request, comparison window, verified principal, response, and page-chain identity.
-- The oracle compares only like-for-like requests made under distinct verified principals.
-- It reports public response variance without writing raw identities, request parameters, or response bodies into the report.
-- A deterministic simulator demonstrates why a wrongly public-labelled tenant-specific result can cross a shared-cache key, while a private partition prevents that cross-tenant hit.
-- Pagination-chain identity is bound to the server, method, parameters, principal, and comparison window to avoid merging unrelated chains.
+### Evidence implementation
 
-**In-memory SDK PoC validation:** The published Python MCP SDK `mcp==2.4.0` integration job passed 7/7 tests on the current PR head. It drives the SDK's real `ClientResponseCache` and `InMemoryResponseCacheStore` across two verified synthetic principal partitions. The tests demonstrate: public sharing occurs only when `share_public=True`; the default `share_public=False` keeps principals partitioned; `private` remains partitioned even when public sharing is enabled; `ttlMs=0` is not stored; and a `tools/list_changed` invalidation blocks an in-flight stale write within the same coordinator.
+The branch contains:
 
-**Redis-backed adapter validation:** PR #22 includes `RedisResponseCacheStore`, implementing the official SDK's `get/set/delete/clear` contract. The adapter uses canonical key encoding plus SHA-256 key names, serializes/restores the concrete result model by MCP method, and applies the coordinator's expiry time as a Redis server-side TTL. On head `7ed71dc39bf59b5a7a68572db1cbc89398391635`, the dedicated CI job passed Ruff, 7/7 in-memory SDK tests, and **8/8 Redis integration tests** against Redis 7.4.2 using redis-py 5.2.1. Two independent Redis clients and two SDK cache coordinators share one disposable Redis service. The tests demonstrate a cross-principal `public` cache hit using synthetic tenant responses, private/default isolation, in-coordinator stale-write rejection, namespace-scoped clear, TTL, malformed-entry miss behavior, and cross-client stale-write resurrection after only one coordinator receives invalidation.
+- Domain-separated HMAC fingerprints for server identity, request, comparison window, verified principal, response, cursor, and page-chain identity.
+- A Public Variance Oracle that compares only like-for-like requests made under distinct verified principals.
+- Redacted reports that do not write raw identities, request parameters, or response bodies.
+- A deterministic shared-cache simulator for public sharing versus private partitioning.
+- An adapter from actual Python SDK Pydantic results into redacted observations.
+- `RedisResponseCacheStore`, implementing the official Python SDK 2.4.0 `ResponseCacheStore` contract with hashed key names, result-model restoration, namespaced deletion, and server-side Redis TTL.
 
-**Evidence boundary:** all false-public tenants and response contents in the PoC are synthetic. The test demonstrates that the official SDK coordinator, when configured to share public entries, can return one synthetic tenant's cache entry to a second tenant through an actual Redis service. It also reproduces stale-write resurrection across independent coordinators. No real MCP server has yet been shown to emit principal-dependent content with `cacheScope=public`, and no production gateway has been shown to serve one real principal's cached response to another. This is a validated mechanism and a documented SDK/store coordination limit, not a vulnerability finding against a named product.
+### Test results
+
+**Official SDK in-memory integration:** 7/7 tests passed. They cover public sharing only when `share_public=True`, default partition isolation, private isolation even with public sharing enabled, `ttlMs=0`, and notification invalidation preventing an in-flight stale write within the same coordinator.
+
+**Redis integration:** 9/9 tests passed against Redis 7.4.2 with redis-py 5.2.1. The tests use two independent Redis clients and SDK cache coordinators. They cover shared public hits, private/default isolation, in-coordinator invalidation, namespace-scoped clear, TTL, malformed entries, the documented cross-client stale-write race, and the authenticated HTTP scenario below.
+
+**Authenticated Streamable HTTP end-to-end test:** A local MCP server is created with the official Python SDK `Server.streamable_http_app`, Streamable HTTP transport, Bearer authentication middleware, and a test `TokenVerifier`. The verifier maps two fixture bearer tokens to distinct subjects. The server handler reads each subject from the authenticated request context and returns a tenant-specific tool list while marking it `cacheScope=public`. Two independent official SDK `Client` instances make requests using separate HTTP clients and separate Redis connections:
+
+1. Client A fetches tenant A's tool list and stores it in the shared public arm.
+2. Client B bypasses the cache once and fetches its own different tool list.
+3. The Oracle compares the two server responses under their verified test subjects and reports `PUBLIC_VARIANCE_DETECTED`.
+4. Client B then performs a normal cache lookup and receives Client A's cached tool list from Redis. The server handler is not called a third time.
+
+This is an end-to-end reproduction through a real MCP protocol server and client implementation over local Streamable HTTP and a real Redis service. The identities, tokens, and tenant data are synthetic; the TokenVerifier is a test verifier, not an external identity provider or production JWT validation.
+
+### Distributed invalidation boundary
+
+The eighth Redis scenario characterizes cross-client stale-write resurrection. Client B receives a notification and deletes the shared Redis key, but it does not advance Client A's local generation counter. A's in-flight response can therefore repopulate the key. This is **not a newly discovered Python SDK vulnerability**: the pinned SDK 2.4.0 documentation explicitly describes and accepts this co-tenant race window, bounded by the TTL cap above. Our test makes the documented behavior reproducible with two clients and a real Redis service. A stronger cross-process fence would require a shared generation/version token or an equivalent coordination protocol beyond the current CRUD-only store interface.
+
+### Evidence boundary
+
+The test proves the mechanism in a controlled application using the official SDK, its Bearer middleware, and a real disposable Redis service. It does not show that an externally operated MCP server emits principal-dependent content with `cacheScope=public`, nor that a named production gateway has leaked a real user's data. It is an evidence-producing regression test, not a vulnerability finding against a named product.
 
 ## 4. Adapter / implementation status
 
 - PR #7 contains a source-pinned experiment against the TypeScript SDK response-cache coordinator and an in-memory store. It is coordinator-level evidence, not a full Streamable HTTP or application-authorization reproduction.
-- PR #21 exercises a pinned Python MCP client through a narrow Conformance tools_call scenario. Its 2/2 checks do not prove a cache adapter or the full Conformance surface.
-- PR #22 adds the false-public oracle, a synthetic shared-cache simulator, and an adapter from real Python SDK Pydantic results into redacted observations.
-- PR #22's Python SDK in-memory integration passed 7/7, and its Redis-backed integration passed 8/8 on head `7ed71dc39bf59b5a7a68572db1cbc89398391635`.
-- Full CI on that head, workflow run [#51078382225](https://github.com/demahom321-a11y/mcp-tool-contract/actions/runs/51078382225), completed successfully: Python 3.11–3.15, Redis + Python SDK adapters, MCP Inspector end-to-end, and TypeScript SDK context-transition assurance.
-- The composite action smoke test also passed on that head: [#51078382167](https://github.com/demahom321-a11y/mcp-tool-contract/actions/runs/51078382167).
-- The eighth Redis test deliberately passes by asserting the observed cross-client stale-write resurrection. It records a design limit; it does not assert a safe cross-process fence.
-- The Redis adapter connects the official SDK coordinator, a persistent/shared Redis store, synthetic verified-principal partitions, and the public-variance oracle. It is an integration fixture, not a deployed gateway.
-- The cross-client characterization shows that the official SDK's generation map is coordinator-local. The ResponseCacheStore contract exposes get/set/delete/clear but no generation token or compare-and-set operation, so a plain Redis adapter cannot guarantee cross-process stale-write fencing without an additional coordination protocol.
-- No production-like adapter has yet connected a real MCP server, authenticated identity middleware, a shared production cache, the cache oracle, and a real gateway end to end.
+- PR #21 exercises a pinned Python MCP client through a narrow Conformance `tools_call` scenario. Its 2/2 checks do not prove a cache adapter or the full Conformance surface.
+- PR #22 now exercises the official Python SDK 2.4.0 client against a controlled authenticated Streamable HTTP MCP server and a shared Redis store. The server derives the principal from the SDK Bearer middleware's authenticated request context, not from MCP request parameters.
+- The Redis job passed Ruff, 7/7 in-memory SDK tests, and 9/9 Redis integration tests. The ninth Redis test is the authenticated HTTP end-to-end case described above.
+- Full CI on PR #22 head `04cad162164397030ca56e694c81ecec09562d22`, workflow run [#51080654586](https://github.com/demahom321-a11y/mcp-tool-contract/actions/runs/51080654586), completed successfully: Python 3.11-3.15, Redis + Python SDK adapters, MCP Inspector end-to-end, and TypeScript SDK context-transition assurance.
+- Reproducible CI artifacts: [MCP Inspector evidence, artifact 17556431244](https://github.com/demahom321-a11y/mcp-tool-contract/actions/runs/51080654586/artifacts/17556431244); [Context-transition evidence, artifact 17554119881](https://github.com/demahom321-a11y/mcp-tool-contract/actions/runs/51080654586/artifacts/17554119881).
+- The cross-client stale-write scenario matches a limitation explicitly documented and accepted by the pinned Python SDK 2.4.0. It is retained as a boundary characterization, not presented as a new SDK security defect.
+- The Redis adapter connects the official SDK coordinator, a persistent/shared Redis store, synthetic verified-principal partitions, and the public-variance oracle. The HTTP test adds the official SDK server, Bearer middleware, and two Client instances. It remains a controlled test application, not a deployed third-party gateway.
+- A production integration still needs an external identity provider or verified production auth middleware, a real gateway/application, deployment-grade Redis configuration, and independent maintainer review.
 
 ## 5. Competitive scope check
 
@@ -101,8 +122,8 @@ The pinned projects are strong potential test and evidence sources. A controlled
 |---|---|---|
 | Contact three teams operating MCP clients, SDKs, or gateways | Outreach initiated to Mistral, OpenAI, and Anthropic. Mistral and Anthropic support returned AI-generated replies; a public technical question was posted to Codex maintainers. | Human maintainer/engineer feedback is still missing. Automated support acknowledgements do not count as validation. |
 | Document at least two independent use cases | Documented three product-specific cases with corroborating reporter comments, versions, transports, and in some cases server-side measurements. | Obtain a maintainer-owned reproduction or independently reviewed fixture for at least two cases; do not infer a common root cause from similar symptoms. |
-| Reproduce stale-cache write and false-public behavior | PR #22 now demonstrates a synthetic false-public cross-principal cache hit through the official Python SDK and a real Redis service; it also tests an in-coordinator stale write and characterizes cross-client stale-write resurrection. | Replace synthetic tenant responses with a controlled MCP application/server and independently verified authentication contexts; obtain an external review before making a production security claim. |
-| Try an adapter on a real application or controlled fork | Official Python SDK 2.4.0 in-memory integration passes 7/7; Redis-backed integration passes 8/8 against a disposable Redis service with two SDK coordinators and two Redis clients. | Validate the adapter against a controlled MCP server/gateway with real verified identity middleware, and obtain independent maintainer review. |
+| Reproduce stale-cache write and false-public behavior | PR #22 demonstrates a cross-principal false-public hit end to end through the official SDK's authenticated Streamable HTTP server/client and a real Redis service. The stale-write tests cover in-coordinator invalidation and the SDK-documented cross-client race. | Replace fixture tokens and synthetic tenants with a third-party controlled application or externally reviewed test environment; obtain an external review before making a production security claim. |
+| Try an adapter on a real application or controlled fork | Completed controlled application integration: official Python SDK 2.4.0 client and server, Bearer middleware with two verified test subjects, two SDK clients, and shared Redis. The in-memory job passed 7/7 and the Redis job passed 9/9. | Validate against an externally maintained gateway/application and production identity provider, then obtain independent maintainer review. |
 | Compare Conformance, MCPJam, and RugSnare | Source review is now pinned to Conformance 0.2.0 (`42652fa`), MCPJam commit `185a706`, and RugSnare 1.8.0 (`7c1c1a0`); the overlap and narrow residual boundary are documented above. | Run a controlled cross-tool comparison with the same false-public and shared-cache fixtures, preserve raw outputs, and record which checks are native versus custom. |
 
-**Decision:** Phase 0 remains open. The demand signal, official-SDK adapter, and Redis-backed tests are now materially stronger. The cross-client stale-write test and full CI pass on head `7ed71dc39bf59b5a7a68572db1cbc89398391635`. However, human maintainer validation, a controlled MCP application with real verified identities, and a raw-output competitor comparison are still outstanding. The evidence does not justify a public 1.0 claim or a production-security claim.
+**Decision:** Phase 0's local engineering proof is now complete: stale-cache boundaries and false-public sharing are reproduced through the official Python SDK, authenticated Streamable HTTP, and a shared Redis service, and full CI is green on head `04cad162164397030ca56e694c81ecec09562d22`. Phase 0 remains open at the external-validation gate: no human maintainer response has been received from the three target product teams, there is no third-party production reproduction, and the controlled raw-output competitor comparison is still outstanding. The current evidence does not justify a public 1.0 claim or a production-security claim.
