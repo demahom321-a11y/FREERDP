@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { InputRequests } from '@modelcontextprotocol/core-internal';
 import { afterEach, afterAll, describe, expect, it } from 'vitest';
 
-import { SQLiteTaskStore } from './sqlite-task-store.external';
+import { SQLiteTaskStore, type TaskExecutionLease } from './sqlite-task-store.external';
 
 const KEY = Buffer.from('sqlite-task-store-context-key-2026-12-22');
 const OWNER = 'owner-context-fingerprint-v1';
@@ -89,15 +89,54 @@ function waitForMarker(child: ChildProcessWithoutNullStreams, marker: string): P
     });
 }
 
-function waitForExit(child: ChildProcessWithoutNullStreams): Promise<{ code: number | null; stdout: string; stderr: string }> {
+function waitForExit(
+    child: ChildProcessWithoutNullStreams
+): Promise<{ code: number | null; signal: NodeJS.Signals | null; stdout: string; stderr: string }> {
     return new Promise((resolve, reject) => {
         let stdout = '';
         let stderr = '';
         child.stdout.on('data', chunk => { stdout += chunk.toString(); });
         child.stderr.on('data', chunk => { stderr += chunk.toString(); });
         child.once('error', reject);
-        child.once('close', code => resolve({ code, stdout, stderr }));
+        child.once('close', (code, signal) => resolve({ code, signal, stdout, stderr }));
     });
+}
+
+
+function waitForJsonLine(child: ChildProcessWithoutNullStreams): Promise<Record<string, unknown>> {
+    return new Promise((resolve, reject) => {
+        let buffered = '';
+        const timeout = setTimeout(() => reject(new Error('worker did not emit JSON lease evidence')), 10_000);
+        child.stdout.on('data', chunk => {
+            buffered += chunk.toString();
+            const newline = buffered.indexOf('\n');
+            if (newline < 0) return;
+            const line = buffered.slice(0, newline).trim();
+            clearTimeout(timeout);
+            try {
+                resolve(JSON.parse(line) as Record<string, unknown>);
+            } catch (error) {
+                reject(error);
+            }
+        });
+        child.stderr.on('data', chunk => {
+            buffered += chunk.toString();
+        });
+        child.once('error', error => {
+            clearTimeout(timeout);
+            reject(error);
+        });
+        child.once('exit', code => {
+            if (code !== 0) {
+                clearTimeout(timeout);
+                reject(new Error('worker exited before JSON evidence: ' + code));
+            }
+        });
+    });
+}
+
+function delay(milliseconds: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, milliseconds));
 }
 
 function lastJsonLine(output: string): Record<string, unknown> {
@@ -202,7 +241,10 @@ describe('SQLite TaskStore independent-worker assurance', () => {
         const barrierPath = join(directory, 'start-race');
         const store = openStore(databasePath);
         const task = await store.create({ ttlMs: null, principal: OWNER });
-        await store.requestInput(task.taskId, approvalRequest, { principal: OWNER });
+        const inputLease = await store.claimLease(task.taskId, 'race-input-owner', { principal: OWNER }, 10_000);
+        expect(inputLease).toBeDefined();
+        expect(await store.requestInputWithLease(inputLease!, approvalRequest, { principal: OWNER })).toBe(true);
+        expect(await store.releaseLease(inputLease!, { principal: OWNER })).toBe(true);
         store.close();
         chmodSync(databasePath, 0o600);
 
@@ -225,14 +267,16 @@ describe('SQLite TaskStore independent-worker assurance', () => {
 
         const reopened = openStore(databasePath);
         expect(await reopened.get(task.taskId, { principal: OWNER })).toMatchObject({ status: 'working' });
-        const responses = await reopened.takeInputResponses(task.taskId, { principal: OWNER });
+        const settleLease = await reopened.claimLease(task.taskId, 'race-settler', { principal: OWNER }, 1_000);
+        expect(settleLease).toBeDefined();
+        const responses = await reopened.takeInputResponsesWithLease(settleLease!, { principal: OWNER });
         const winner = responses?.approval;
         expect(winner?.action).toBe('accept');
         expect(['left-worker', 'right-worker']).toContain(winner?.content?.['choice']);
-        expect(await reopened.takeInputResponses(task.taskId, { principal: OWNER })).toBeUndefined();
-        await reopened.complete(task.taskId, { content: [{ type: 'text', text: 'race settled' }] }, {
-            principal: OWNER
-        });
+        expect(await reopened.takeInputResponsesWithLease(settleLease!, { principal: OWNER })).toBeUndefined();
+        expect(await reopened.completeWithLease(settleLease!, {
+            content: [{ type: 'text', text: 'race settled' }]
+        }, { principal: OWNER })).toBe(true);
         expect(await reopened.get(task.taskId, { principal: OWNER })).toMatchObject({ status: 'completed' });
         reopened.close();
         passedCases += 1;
@@ -256,6 +300,176 @@ describe('SQLite TaskStore independent-worker assurance', () => {
         passedCases += 1;
     });
 
+
+
+    it('reclaims a crashed worker lease and fences its stale completion after recovery', async () => {
+        const directory = mkdtempSync(join(tmpdir(), 'mcp-tasks-crash-recovery-'));
+        directories.push(directory);
+        chmodSync(directory, 0o700);
+        const databasePath = join(directory, 'tasks.sqlite');
+        const barrierPath = join(directory, 'allow-recovery-complete');
+        const initialStore = openStore(databasePath);
+        const task = await initialStore.create({ ttlMs: null, principal: OWNER });
+        initialStore.close();
+        chmodSync(databasePath, 0o600);
+
+        const leaseMs = 300;
+        const crashedWorker = worker('lease-abandon', databasePath, task.taskId, OWNER, [String(leaseMs)]);
+        const crashedExit = waitForExit(crashedWorker);
+        const initialClaim = await waitForJsonLine(crashedWorker);
+        expect(initialClaim['status']).toBe('LEASE_CLAIMED');
+        const staleLease = initialClaim['lease'] as TaskExecutionLease;
+        expect(staleLease.fencingToken).toBe(1);
+        expect(staleLease.attempt).toBe(1);
+
+        // Simulate process death after the lease commit, before any completion write.
+        expect(crashedWorker.kill('SIGKILL')).toBe(true);
+        const killed = await crashedExit;
+        expect(killed.code).toBeNull();
+        expect(killed.signal).toBe('SIGKILL');
+
+        await delay(leaseMs + 75);
+        const recoveryWorker = worker(
+            'lease-recover',
+            databasePath,
+            task.taskId,
+            OWNER,
+            ['2000', barrierPath]
+        );
+        const recoveryExit = waitForExit(recoveryWorker);
+        const recoveryClaim = await waitForJsonLine(recoveryWorker);
+        expect(recoveryClaim['status']).toBe('LEASE_CLAIMED');
+        const currentLease = recoveryClaim['lease'] as TaskExecutionLease;
+        expect(currentLease.fencingToken).toBeGreaterThan(staleLease.fencingToken);
+        expect(currentLease.attempt).toBe(2);
+
+        // A stale actor presenting the old generation cannot change state after recovery.
+        const staleActor = openStore(databasePath);
+        expect(await staleActor.updateStatusWithLease(
+            staleLease,
+            'late progress from crashed worker',
+            { principal: OWNER }
+        )).toBe(false);
+        expect(await staleActor.completeWithLease(
+            staleLease,
+            { content: [{ type: 'text', text: 'stale-worker-must-not-win' }] },
+            { principal: OWNER }
+        )).toBe(false);
+        expect(await staleActor.get(task.taskId, { principal: OWNER })).toMatchObject({
+            status: 'working'
+        });
+        staleActor.close();
+
+        writeFileSync(barrierPath, 'complete\\n', { mode: 0o600 });
+        const recovered = await recoveryExit;
+        expect(recovered.code, recovered.stderr).toBe(0);
+        expect(lastJsonLine(recovered.stdout)).toMatchObject({
+            status: 'RECOVERED',
+            fencing_token: currentLease.fencingToken,
+            attempt: 2
+        });
+
+        const finalStore = openStore(databasePath);
+        expect(await finalStore.get(task.taskId, { principal: OWNER })).toMatchObject({
+            status: 'completed',
+            result: {
+                content: [{ type: 'text', text: 'recovered-after-worker-crash' }]
+            }
+        });
+        finalStore.close();
+        passedCases += 1;
+    });
+
+    it('prevents early lease stealing, rejects expired heartbeats, and invalidates leases on cancellation', async () => {
+        const directory = mkdtempSync(join(tmpdir(), 'mcp-tasks-lease-state-'));
+        directories.push(directory);
+        const databasePath = join(directory, 'tasks.sqlite');
+        let now = 1_800_000_000_000;
+        const store = new SQLiteTaskStore(databasePath, {
+            principalHmacKey: KEY,
+            now: () => now
+        });
+        const task = await store.create({ ttlMs: null, principal: OWNER });
+
+        const first = await store.claimLease(task.taskId, 'worker-a', { principal: OWNER }, 100);
+        expect(first).toMatchObject({ fencingToken: 1, attempt: 1 });
+        expect(await store.claimLease(task.taskId, 'worker-b', { principal: OWNER }, 100)).toBeUndefined();
+
+        now += 50;
+        const renewed = await store.renewLease(first!, { principal: OWNER }, 100);
+        expect(renewed?.leaseUntil).toBe(now + 100);
+        now += 101;
+        expect(await store.renewLease(renewed!, { principal: OWNER }, 100)).toBeUndefined();
+        expect(await store.updateStatusWithLease(
+            renewed!,
+            'expired worker should not update',
+            { principal: OWNER }
+        )).toBe(false);
+
+        const replacement = await store.claimLease(task.taskId, 'worker-b', { principal: OWNER }, 100);
+        expect(replacement).toMatchObject({ fencingToken: 2, attempt: 2 });
+        expect(await store.completeWithLease(
+            first!,
+            { content: [{ type: 'text', text: 'old-token' }] },
+            { principal: OWNER }
+        )).toBe(false);
+        expect(await store.updateStatusWithLease(
+            replacement!,
+            'owned by worker-b',
+            { principal: OWNER }
+        )).toBe(true);
+
+        expect(await store.cancel(task.taskId, { principal: OWNER })).toBe(true);
+        expect(await store.completeWithLease(
+            replacement!,
+            { content: [{ type: 'text', text: 'cancelled task cannot complete' }] },
+            { principal: OWNER }
+        )).toBe(false);
+        expect(await store.get(task.taskId, { principal: OWNER })).toMatchObject({
+            status: 'cancelled'
+        });
+        store.close();
+        passedCases += 1;
+    });
+
+
+
+
+    it('adds lease columns when opening a database created by the previous TaskStore schema', async () => {
+        const directory = mkdtempSync(join(tmpdir(), 'mcp-tasks-schema-upgrade-'));
+        directories.push(directory);
+        const databasePath = join(directory, 'tasks.sqlite');
+        const legacy = new DatabaseSync(databasePath);
+        legacy.exec(
+            'CREATE TABLE mcp_tasks (' +
+                'task_id TEXT PRIMARY KEY NOT NULL, ' +
+                'principal_hash TEXT, context_json TEXT, client_capabilities_json TEXT, ' +
+                "status TEXT NOT NULL CHECK (status IN ('working','input_required','completed','failed','cancelled')), " +
+                'status_message TEXT, created_at INTEGER NOT NULL, last_updated_at INTEGER NOT NULL, ' +
+                'ttl_ms INTEGER, poll_interval_ms INTEGER, pending_requests_json TEXT, ' +
+                'pending_responses_json TEXT, input_responses_json TEXT, ' +
+                "used_input_keys_json TEXT NOT NULL DEFAULT '[]', result_json TEXT, error_json TEXT" +
+                ') STRICT;'
+        );
+        legacy.close();
+
+        const upgraded = openStore(databasePath);
+        const task = await upgraded.create({ ttlMs: null, principal: OWNER });
+        const lease = await upgraded.claimLease(task.taskId, 'upgraded-worker', { principal: OWNER }, 500);
+        expect(lease).toMatchObject({ fencingToken: 1, attempt: 1 });
+        const inspect = new DatabaseSync(databasePath, { readOnly: true });
+        const columns = inspect.prepare('PRAGMA table_info(mcp_tasks)').all() as Array<{ name: string }>;
+        expect(columns.map(column => column.name)).toEqual(expect.arrayContaining([
+            'worker_owner',
+            'lease_until',
+            'fencing_token',
+            'attempt_count'
+        ]));
+        inspect.close();
+        upgraded.close();
+        passedCases += 1;
+    });
+
     afterAll(() => {
         const outputPath = process.env['MCPRC_SQLITE_TASK_EVIDENCE_OUT'];
         if (outputPath === undefined) return;
@@ -265,14 +479,14 @@ describe('SQLite TaskStore independent-worker assurance', () => {
         const evidence = {
             format: 'mcp-context-lifecycle.sqlite-task-worker-evidence',
             schema_version: 1,
-            status: passedCases === 3 ? 'PASS' : 'FAIL',
-            test_case_count: 3,
+            status: passedCases === 6 ? 'PASS' : 'FAIL',
+            test_case_count: 6,
             passed_case_count: passedCases,
             sdk_repository: 'modelcontextprotocol/typescript-sdk',
             sdk_commit: process.env['MCPRC_SDK_COMMIT'] ?? 'UNPINNED',
             sdk_package_version: packageMetadata.version,
             node_version: process.version,
-            scenario: 'restart, owner/foreign worker isolation, concurrent first-answer-wins',
+            scenario: 'restart, principal isolation, first-answer-wins, lease expiry, fencing, SIGKILL recovery, legacy schema upgrade',
             source_sha256: {
                 adapter: sha256File(ADAPTER_FILE),
                 worker: sha256File(WORKER),
@@ -280,9 +494,10 @@ describe('SQLite TaskStore independent-worker assurance', () => {
             },
             limitations: [
                 'SQLite file is shared by independent local processes on one host only.',
-                'This adapter has no durable job-queue lease, heartbeat, or crash-safe exactly-once executor.',
-                'A worker must be supervised and restarted by the host; worker scheduling is outside TaskStore.',
-                'The HMAC key is a synthetic test key supplied by the test process.',
+                'Leases and fencing cover TaskStore writes on one host, not a durable queue scheduler or worker supervisor.',
+                'External side-effect sinks do not enforce the fencing token; exactly-once execution is not provided.',
+                'Lease deadlines use local wall-clock time; clock jumps and skew are not qualified.',
+                'The HMAC key is synthetic test material; production key rotation and secret retention are not implemented.',
                 'The test does not establish multi-host or network-filesystem consistency.'
             ]
         };

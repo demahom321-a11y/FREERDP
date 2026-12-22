@@ -34,6 +34,10 @@ type TaskRow = {
     used_input_keys_json: string;
     result_json: string | null;
     error_json: string | null;
+    worker_owner: string | null;
+    lease_until: number | null;
+    fencing_token: number;
+    attempt_count: number;
 };
 
 const TERMINAL: ReadonlySet<TaskStatus> = new Set(['completed', 'failed', 'cancelled']);
@@ -42,6 +46,15 @@ export interface SQLiteTaskStoreOptions {
     principalHmacKey: Buffer;
     createTaskId?: () => string;
     now?: () => number;
+}
+
+/** An opaque worker ownership claim. The fencing token is monotonic per task. */
+export interface TaskExecutionLease {
+    readonly taskId: string;
+    readonly workerId: string;
+    readonly fencingToken: number;
+    readonly leaseUntil: number;
+    readonly attempt: number;
 }
 
 function parseJson<T>(value: string | null, fallback: T): T {
@@ -85,9 +98,15 @@ export class SQLiteTaskStore implements TaskStore {
                 'status_message TEXT, created_at INTEGER NOT NULL, last_updated_at INTEGER NOT NULL, ' +
                 'ttl_ms INTEGER, poll_interval_ms INTEGER, pending_requests_json TEXT, ' +
                 'pending_responses_json TEXT, input_responses_json TEXT, ' +
-                "used_input_keys_json TEXT NOT NULL DEFAULT '[]', result_json TEXT, error_json TEXT" +
+                "used_input_keys_json TEXT NOT NULL DEFAULT '[]', result_json TEXT, error_json TEXT, " +
+                'worker_owner TEXT, lease_until INTEGER, ' +
+                'fencing_token INTEGER NOT NULL DEFAULT 0, attempt_count INTEGER NOT NULL DEFAULT 0' +
                 ') STRICT; ' +
                 'CREATE INDEX IF NOT EXISTS mcp_tasks_expiry_idx ON mcp_tasks(created_at, ttl_ms);'
+        );
+        this.#ensureLeaseColumns();
+        this.#database.exec(
+            'CREATE INDEX IF NOT EXISTS mcp_tasks_lease_idx ON mcp_tasks(status, lease_until);'
         );
     }
 
@@ -130,6 +149,222 @@ export class SQLiteTaskStore implements TaskStore {
         if (row === undefined) throw new Error('task insert committed but row could not be read');
         return rowTask(row);
     }
+
+
+
+    /**
+     * Atomically claim a runnable task. An unexpired lease is never stolen;
+     * an expired lease can be reclaimed with a strictly larger fencing token.
+     */
+    async claimLease(
+        taskId: string,
+        workerId: string,
+        access: TaskAccess | undefined,
+        leaseMs: number
+    ): Promise<TaskExecutionLease | undefined> {
+        this.#validateWorker(workerId);
+        this.#validateLeaseMs(leaseMs);
+        return this.#transaction(() => {
+            const row = this.#lookup(taskId, access);
+            if (row === undefined || TERMINAL.has(row.status)) return undefined;
+            const now = this.#now();
+            if (row.lease_until !== null && row.lease_until > now) return undefined;
+            const nextFence = row.fencing_token + 1;
+            const attempt = row.attempt_count + 1;
+            if (!Number.isSafeInteger(nextFence) || !Number.isSafeInteger(attempt)) {
+                throw new RangeError('task lease generation or attempt count exceeded the safe integer range');
+            }
+            const leaseUntil = now + leaseMs;
+            if (!Number.isSafeInteger(leaseUntil)) {
+                throw new RangeError('lease deadline exceeded the safe integer range');
+            }
+            this.#database.prepare(
+                'UPDATE mcp_tasks SET worker_owner = ?, lease_until = ?, fencing_token = ?, ' +
+                    'attempt_count = ?, last_updated_at = ? WHERE task_id = ?'
+            ).run(workerId, leaseUntil, nextFence, attempt, now, taskId);
+            return { taskId, workerId, fencingToken: nextFence, leaseUntil, attempt };
+        });
+    }
+
+    /**
+     * Renew only a currently valid lease. An expired worker cannot resurrect
+     * its lease, even when no replacement worker has claimed the task yet.
+     */
+    async renewLease(
+        lease: TaskExecutionLease,
+        access: TaskAccess | undefined,
+        leaseMs: number
+    ): Promise<TaskExecutionLease | undefined> {
+        this.#validateLeaseMs(leaseMs);
+        return this.#transaction(() => {
+            const row = this.#leasedRow(lease, access);
+            if (row === undefined || TERMINAL.has(row.status)) return undefined;
+            const now = this.#now();
+            const leaseUntil = now + leaseMs;
+            if (!Number.isSafeInteger(leaseUntil)) {
+                throw new RangeError('lease deadline exceeded the safe integer range');
+            }
+            this.#database.prepare(
+                'UPDATE mcp_tasks SET lease_until = ?, last_updated_at = ? ' +
+                    'WHERE task_id = ? AND worker_owner = ? AND fencing_token = ?'
+            ).run(leaseUntil, now, lease.taskId, lease.workerId, lease.fencingToken);
+            return { ...lease, leaseUntil };
+        });
+    }
+
+
+    /** Release the current lease without changing the fence; a later claim increments it. */
+    async releaseLease(lease: TaskExecutionLease, access?: TaskAccess): Promise<boolean> {
+        return this.#transaction(() => {
+            const row = this.#leasedRow(lease, access);
+            if (row === undefined || TERMINAL.has(row.status)) return false;
+            this.#database.prepare(
+                'UPDATE mcp_tasks SET worker_owner = NULL, lease_until = NULL, last_updated_at = ? ' +
+                    'WHERE task_id = ? AND worker_owner = ? AND fencing_token = ?'
+            ).run(this.#now(), lease.taskId, lease.workerId, lease.fencingToken);
+            return true;
+        });
+    }
+
+    /** Persist progress only while this worker still owns an unexpired lease. */
+    async updateStatusWithLease(
+        lease: TaskExecutionLease,
+        message: string,
+        access?: TaskAccess
+    ): Promise<boolean> {
+        return this.#transaction(() => {
+            const row = this.#leasedRow(lease, access);
+            if (row === undefined || TERMINAL.has(row.status)) return false;
+            this.#database.prepare(
+                'UPDATE mcp_tasks SET status_message = ?, last_updated_at = ? ' +
+                    'WHERE task_id = ? AND worker_owner = ? AND fencing_token = ?'
+            ).run(message, this.#now(), lease.taskId, lease.workerId, lease.fencingToken);
+            return true;
+        });
+    }
+
+    /** Request client input only while holding the current execution lease. */
+    async requestInputWithLease(
+        lease: TaskExecutionLease,
+        requests: InputRequests,
+        access?: TaskAccess
+    ): Promise<boolean> {
+        return this.#transaction(() => {
+            const row = this.#leasedRow(lease, access);
+            if (row === undefined || TERMINAL.has(row.status)) return false;
+            const keys = Object.keys(requests);
+            if (keys.length === 0) return true;
+            if (row.pending_requests_json !== null) {
+                throw new Error('Task "' + lease.taskId + '" is already waiting for input');
+            }
+            const used = new Set(parseJson<string[]>(row.used_input_keys_json, []));
+            const reused = keys.find(key => used.has(key));
+            if (reused !== undefined) {
+                throw new Error('Task "' + lease.taskId + '" already used the input request key "' + reused + '"');
+            }
+            const capabilities = parseJson<ClientCapabilities | undefined>(
+                row.client_capabilities_json,
+                undefined
+            );
+            if (capabilities !== undefined) {
+                for (const [key, request] of Object.entries(requests)) {
+                    const required = requiredClientCapabilitiesForInputRequest(request);
+                    if (required !== undefined && missingClientCapabilities(required, capabilities) !== undefined) {
+                        throw new Error(
+                            'Task "' + lease.taskId + '" cannot request input "' + key + '": client capability was not declared'
+                        );
+                    }
+                }
+            }
+            for (const key of keys) used.add(key);
+            this.#database.prepare(
+                'UPDATE mcp_tasks SET status = ?, pending_requests_json = ?, pending_responses_json = ?, ' +
+                    'input_responses_json = NULL, used_input_keys_json = ?, last_updated_at = ? ' +
+                    'WHERE task_id = ? AND worker_owner = ? AND fencing_token = ?'
+            ).run(
+                'input_required',
+                JSON.stringify(requests),
+                '{}',
+                JSON.stringify([...used]),
+                this.#now(),
+                lease.taskId,
+                lease.workerId,
+                lease.fencingToken
+            );
+            return true;
+        });
+    }
+
+    /** Consume a completed input-response map once, but only for the current lease owner. */
+    async takeInputResponsesWithLease(
+        lease: TaskExecutionLease,
+        access?: TaskAccess
+    ): Promise<InputResponses | undefined> {
+        return this.#transaction(() => {
+            const row = this.#leasedRow(lease, access);
+            if (row === undefined || row.input_responses_json === null) return undefined;
+            const responses = parseJson<InputResponses>(row.input_responses_json, {});
+            this.#database.prepare(
+                'UPDATE mcp_tasks SET input_responses_json = NULL, last_updated_at = ? ' +
+                    'WHERE task_id = ? AND worker_owner = ? AND fencing_token = ?'
+            ).run(this.#now(), lease.taskId, lease.workerId, lease.fencingToken);
+            return responses;
+        });
+    }
+
+    /** Complete a task only when the caller presents the current unexpired fencing token. */
+    async completeWithLease(
+        lease: TaskExecutionLease,
+        result: CallToolResult,
+        access?: TaskAccess
+    ): Promise<boolean> {
+        return this.#transaction(() => {
+            const row = this.#leasedRow(lease, access);
+            if (row === undefined || TERMINAL.has(row.status)) return false;
+            this.#database.prepare(
+                'UPDATE mcp_tasks SET status = ?, result_json = ?, error_json = NULL, ' +
+                    'pending_requests_json = NULL, pending_responses_json = NULL, input_responses_json = NULL, ' +
+                    'worker_owner = NULL, lease_until = NULL, fencing_token = fencing_token + 1, ' +
+                    'last_updated_at = ? WHERE task_id = ? AND worker_owner = ? AND fencing_token = ?'
+            ).run(
+                'completed',
+                JSON.stringify(result),
+                this.#now(),
+                lease.taskId,
+                lease.workerId,
+                lease.fencingToken
+            );
+            return true;
+        });
+    }
+
+    /** Fail a task only when the caller presents the current unexpired fencing token. */
+    async failWithLease(
+        lease: TaskExecutionLease,
+        error: { code: number; message: string; data?: unknown },
+        access?: TaskAccess
+    ): Promise<boolean> {
+        return this.#transaction(() => {
+            const row = this.#leasedRow(lease, access);
+            if (row === undefined || TERMINAL.has(row.status)) return false;
+            this.#database.prepare(
+                'UPDATE mcp_tasks SET status = ?, status_message = ?, error_json = ?, result_json = NULL, ' +
+                    'pending_requests_json = NULL, pending_responses_json = NULL, input_responses_json = NULL, ' +
+                    'worker_owner = NULL, lease_until = NULL, fencing_token = fencing_token + 1, ' +
+                    'last_updated_at = ? WHERE task_id = ? AND worker_owner = ? AND fencing_token = ?'
+            ).run(
+                'failed',
+                error.message,
+                JSON.stringify(error),
+                this.#now(),
+                lease.taskId,
+                lease.workerId,
+                lease.fencingToken
+            );
+            return true;
+        });
+    }
+
 
     async get(taskId: string, access?: TaskAccess): Promise<DetailedTask | undefined> {
         return this.#transaction(() => {
@@ -184,98 +419,11 @@ export class SQLiteTaskStore implements TaskStore {
             if (TERMINAL.has(row.status)) return true;
             this.#database.prepare(
                 'UPDATE mcp_tasks SET status = ?, last_updated_at = ?, ' +
-                    'pending_requests_json = NULL, pending_responses_json = NULL, input_responses_json = NULL ' +
+                    'pending_requests_json = NULL, pending_responses_json = NULL, input_responses_json = NULL, ' +
+                    'worker_owner = NULL, lease_until = NULL, fencing_token = fencing_token + 1 ' +
                     'WHERE task_id = ?'
             ).run('cancelled', this.#now(), taskId);
             return true;
-        });
-    }
-
-    /** Persist an execution-side elicitation request; not part of the SDK TaskStore interface. */
-    async requestInput(taskId: string, requests: InputRequests, access?: TaskAccess): Promise<void> {
-        await this.#transaction(() => {
-            const row = this.#lookup(taskId, access);
-            if (row === undefined) throw new Error('Task "' + taskId + '" not found');
-            if (TERMINAL.has(row.status)) throw new Error('Task "' + taskId + '" is no longer running');
-            const keys = Object.keys(requests);
-            if (keys.length === 0) return;
-            if (row.pending_requests_json !== null) {
-                throw new Error('Task "' + taskId + '" is already waiting for input');
-            }
-            const used = new Set(parseJson<string[]>(row.used_input_keys_json, []));
-            const reused = keys.find(key => used.has(key));
-            if (reused !== undefined) {
-                throw new Error('Task "' + taskId + '" already used the input request key "' + reused + '"');
-            }
-            const capabilities = parseJson<ClientCapabilities | undefined>(
-                row.client_capabilities_json,
-                undefined
-            );
-            if (capabilities !== undefined) {
-                for (const [key, request] of Object.entries(requests)) {
-                    const required = requiredClientCapabilitiesForInputRequest(request);
-                    if (required !== undefined && missingClientCapabilities(required, capabilities) !== undefined) {
-                        throw new Error(
-                            'Task "' + taskId + '" cannot request input "' + key + '": client capability was not declared'
-                        );
-                    }
-                }
-            }
-            for (const key of keys) used.add(key);
-            this.#database.prepare(
-                'UPDATE mcp_tasks SET status = ?, pending_requests_json = ?, ' +
-                    'pending_responses_json = ?, input_responses_json = NULL, used_input_keys_json = ?, ' +
-                    'last_updated_at = ? WHERE task_id = ?'
-            ).run('input_required', JSON.stringify(requests), '{}', JSON.stringify([...used]), this.#now(), taskId);
-        });
-    }
-
-    /** Atomically take a complete response map after tasks/update has answered every key. */
-    async takeInputResponses(taskId: string, access?: TaskAccess): Promise<InputResponses | undefined> {
-        return this.#transaction(() => {
-            const row = this.#lookup(taskId, access);
-            if (row === undefined || row.input_responses_json === null) return undefined;
-            const responses = parseJson<InputResponses>(row.input_responses_json, {});
-            this.#database.prepare('UPDATE mcp_tasks SET input_responses_json = NULL WHERE task_id = ?').run(taskId);
-            return responses;
-        });
-    }
-
-    async status(taskId: string, message: string, access?: TaskAccess): Promise<void> {
-        await this.#transaction(() => {
-            const row = this.#lookup(taskId, access);
-            if (row === undefined || TERMINAL.has(row.status)) return;
-            this.#database.prepare(
-                'UPDATE mcp_tasks SET status_message = ?, last_updated_at = ? WHERE task_id = ?'
-            ).run(message, this.#now(), taskId);
-        });
-    }
-
-    async complete(taskId: string, result: CallToolResult, access?: TaskAccess): Promise<void> {
-        await this.#transaction(() => {
-            const row = this.#lookup(taskId, access);
-            if (row === undefined || TERMINAL.has(row.status)) return;
-            this.#database.prepare(
-                'UPDATE mcp_tasks SET status = ?, result_json = ?, error_json = NULL, ' +
-                    'pending_requests_json = NULL, pending_responses_json = NULL, input_responses_json = NULL, ' +
-                    'last_updated_at = ? WHERE task_id = ?'
-            ).run('completed', JSON.stringify(result), this.#now(), taskId);
-        });
-    }
-
-    async fail(
-        taskId: string,
-        error: { code: number; message: string; data?: unknown },
-        access?: TaskAccess
-    ): Promise<void> {
-        await this.#transaction(() => {
-            const row = this.#lookup(taskId, access);
-            if (row === undefined || TERMINAL.has(row.status)) return;
-            this.#database.prepare(
-                'UPDATE mcp_tasks SET status = ?, status_message = ?, error_json = ?, result_json = NULL, ' +
-                    'pending_requests_json = NULL, pending_responses_json = NULL, input_responses_json = NULL, ' +
-                    'last_updated_at = ? WHERE task_id = ?'
-            ).run('failed', error.message, JSON.stringify(error), this.#now(), taskId);
         });
     }
 
@@ -286,6 +434,59 @@ export class SQLiteTaskStore implements TaskStore {
                 ? undefined
                 : parseJson<Record<string, unknown> | undefined>(row.context_json, undefined);
         });
+    }
+
+    #ensureLeaseColumns(): void {
+        const rows = this.#database.prepare('PRAGMA table_info(mcp_tasks)').all() as Array<{ name: string }>;
+        const columns = new Set(rows.map(row => row.name));
+        const migrations: ReadonlyArray<readonly [string, string]> = [
+            ['worker_owner', 'ALTER TABLE mcp_tasks ADD COLUMN worker_owner TEXT'],
+            ['lease_until', 'ALTER TABLE mcp_tasks ADD COLUMN lease_until INTEGER'],
+            ['fencing_token', 'ALTER TABLE mcp_tasks ADD COLUMN fencing_token INTEGER NOT NULL DEFAULT 0'],
+            ['attempt_count', 'ALTER TABLE mcp_tasks ADD COLUMN attempt_count INTEGER NOT NULL DEFAULT 0']
+        ];
+        for (const [column, statement] of migrations) {
+            if (!columns.has(column)) this.#database.exec(statement);
+        }
+    }
+
+    #validateWorker(workerId: string): void {
+        if (typeof workerId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(workerId)) {
+            throw new TypeError('workerId must be a bounded opaque identifier');
+        }
+    }
+
+    #validateLeaseMs(leaseMs: number): void {
+        if (!Number.isSafeInteger(leaseMs) || leaseMs < 25 || leaseMs > 24 * 60 * 60 * 1000) {
+            throw new RangeError('leaseMs must be a safe integer from 25 ms through 24 hours');
+        }
+    }
+
+    #leasedRow(
+        lease: TaskExecutionLease,
+        access?: TaskAccess
+    ): TaskRow | undefined {
+        if (
+            lease === null ||
+            typeof lease !== 'object' ||
+            typeof lease.taskId !== 'string' ||
+            typeof lease.workerId !== 'string' ||
+            !Number.isSafeInteger(lease.fencingToken) ||
+            lease.fencingToken < 1
+        ) {
+            return undefined;
+        }
+        const row = this.#lookup(lease.taskId, access);
+        if (
+            row === undefined ||
+            row.worker_owner !== lease.workerId ||
+            row.fencing_token !== lease.fencingToken ||
+            row.lease_until === null ||
+            row.lease_until <= this.#now()
+        ) {
+            return undefined;
+        }
+        return row;
     }
 
     #principalHash(principal: string | undefined): string | null {

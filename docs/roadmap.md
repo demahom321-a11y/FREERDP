@@ -41,8 +41,9 @@ This lane is experimental and does not change the existing snapshot comparator's
 - [x] Treat stale mutating outcomes as unknown and block a second ambiguous send; require caller reconciliation, never blind retry.
 - [x] Add a deterministic Context Equivalence Oracle that distinguishes credential rotation from changes to tenant, audience, effective permissions, roles, and policy revision; validate it against verified OIDC claims.
 - [x] Add a bounded Boundary Trace model linking authorization context, catalog/schema, request metadata, cache/gateway decision, server authorization, and recipient outcome without retaining raw credentials or claims.
-- [ ] Run context-transition scenarios against real Python, TypeScript, and Rust SDK clients, with the same server fixture and context transition script.
+- [x] Run context-transition scenarios against real Python, TypeScript, and Rust SDK clients, with the same server fixture and context transition script.
 - [x] Add an experimental SQLite TaskStore adapter against the pinned official TypeScript SDK interface, with independent worker-process restart, principal-isolation, input-update race, and TTL probes; this establishes same-host persistence only, not a production worker scheduler or multi-host guarantees.
+- [x] Add a test-only worker lease/fencing extension with atomic claims, non-resurrectable heartbeat renewal, stale-worker write rejection, cancellation invalidation, SIGKILL recovery, and legacy SQLite schema migration; external side-effect fencing and multi-host consistency remain open.
 
 The pinned TypeScript SDK coordinator probe runs as a CI job alongside the Python matrix and Inspector end-to-end checks. The Python adapter lane separately validates the 2.4.1 upstream source tag; PyPI distribution pinning remains gated on publication of that version.
 
