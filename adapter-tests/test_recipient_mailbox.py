@@ -5,14 +5,15 @@ from typing import Any
 
 import httpx2
 import pytest
-from mcp_release_check.context_fence import ContextBinding
-from mcp_release_check.delivery import ContextBoundDeliveryDispatcher
-from mcp_release_check.recipient_mailbox import InvocationEpochMailbox, RecipientResultRejected
-from mcp_release_check.sqlite_fence import ActiveDeliveryGateError, SQLiteContextEpochFence
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
+
+from mcp_release_check.context_fence import ContextBinding
+from mcp_release_check.delivery import ContextBoundDeliveryDispatcher
+from mcp_release_check.recipient_mailbox import InvocationEpochMailbox, RecipientResultRejected
+from mcp_release_check.sqlite_fence import ActiveDeliveryGateError, SQLiteContextEpochFence
 
 
 def binding(auth: str = "a") -> ContextBinding:
