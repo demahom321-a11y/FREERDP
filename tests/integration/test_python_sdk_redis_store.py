@@ -9,18 +9,29 @@ import pytest
 pytest.importorskip("mcp.client.caching")
 pytest.importorskip("redis.asyncio")
 
+import httpx2  # noqa: E402
 from experiments.false_public_lab.oracle import evaluate_public_variance  # noqa: E402
 from experiments.false_public_lab.python_sdk_adapter import (  # noqa: E402
     observe_python_sdk_result,
 )
 from experiments.false_public_lab.redis_store import RedisResponseCacheStore  # noqa: E402
+from mcp import Client  # noqa: E402
 from mcp.client.caching import (  # noqa: E402
     CacheConfig,
     CacheEntry,
     CacheKey,
     ClientResponseCache,
 )
-from mcp_types import ListToolsResult, ToolListChangedNotification  # noqa: E402
+from mcp.client.streamable_http import streamable_http_client  # noqa: E402
+from mcp.server import Server, ServerRequestContext  # noqa: E402
+from mcp.server.auth.provider import AccessToken  # noqa: E402
+from mcp.server.auth.settings import AuthSettings  # noqa: E402
+from mcp_types import (  # noqa: E402
+    ListToolsResult,
+    PaginatedRequestParams,
+    Tool,
+    ToolListChangedNotification,
+)
 from redis.asyncio import Redis  # noqa: E402
 
 pytestmark = pytest.mark.anyio
@@ -316,3 +327,152 @@ async def test_notification_on_one_client_does_not_fence_another_clients_infligh
     finally:
         await writer_store.clear()
         await _close(writer_client, invalidator_client)
+
+class _Phase0TokenVerifier:
+    """Test verifier that supplies a verified subject to the SDK's real bearer middleware."""
+
+    async def verify_token(self, token: str) -> AccessToken | None:
+        principal = {
+            "phase0-tenant-a-token": "tenant-a-subject",
+            "phase0-tenant-b-token": "tenant-b-subject",
+        }.get(token)
+        if principal is None:
+            return None
+        return AccessToken(
+            token=token,
+            client_id="phase0-test-client",
+            scopes=["tools:list"],
+            subject=principal,
+            claims={"iss": "https://phase0-issuer.example"},
+        )
+
+
+@pytest.mark.anyio
+async def test_real_http_clients_with_verified_bearer_subjects_share_public_redis_entry(
+    redis_url: str,
+) -> None:
+    """Exercise HTTP auth, SDK Client.list_tools, the oracle, and Redis as one connected system."""
+    server_url = "http://127.0.0.1:8765/mcp"
+    observed_principals: list[str] = []
+
+    async def list_tools(
+        ctx: ServerRequestContext,
+        params: PaginatedRequestParams | None,
+    ) -> ListToolsResult:
+        assert ctx.request is not None
+        principal = ctx.request.user.access_token.subject
+        assert principal in {"tenant-a-subject", "tenant-b-subject"}
+        observed_principals.append(principal)
+        return ListToolsResult(
+            tools=[
+                Tool(
+                    name=f"{principal}-private-tool",
+                    input_schema={"type": "object", "properties": {}},
+                )
+            ],
+            ttl_ms=60_000,
+            cache_scope="public",
+        )
+
+    server = Server("Phase 0 authenticated cache fixture", on_list_tools=list_tools)
+    app = server.streamable_http_app(
+        json_response=True,
+        auth=AuthSettings(
+            issuer_url="https://phase0-issuer.example",
+            resource_server_url=None,
+            required_scopes=["tools:list"],
+        ),
+        token_verifier=_Phase0TokenVerifier(),
+    )
+    writer_client = Redis.from_url(redis_url)
+    reader_client = Redis.from_url(redis_url)
+    prefix = f"phase0-real-http-public:{uuid4().hex}"
+    writer_store = RedisResponseCacheStore(writer_client, prefix=prefix)
+    reader_store = RedisResponseCacheStore(reader_client, prefix=prefix)
+    writer_config = CacheConfig(
+        store=writer_store,
+        partition="tenant-a-subject",
+        target_id=server_url,
+        default_ttl_ms=0,
+        share_public=True,
+    )
+    reader_config = CacheConfig(
+        store=reader_store,
+        partition="tenant-b-subject",
+        target_id=server_url,
+        default_ttl_ms=0,
+        share_public=True,
+    )
+
+    try:
+        async with server.session_manager.run():
+            async with (
+                httpx2.AsyncClient(
+                    transport=httpx2.ASGITransport(app=app),
+                    base_url="http://127.0.0.1:8765",
+                    headers={"Authorization": "Bearer phase0-tenant-a-token"},
+                ) as writer_http,
+                httpx2.AsyncClient(
+                    transport=httpx2.ASGITransport(app=app),
+                    base_url="http://127.0.0.1:8765",
+                    headers={"Authorization": "Bearer phase0-tenant-b-token"},
+                ) as reader_http,
+            ):
+                async with (
+                    Client(
+                        streamable_http_client(server_url, http_client=writer_http),
+                        cache=writer_config,
+                    ) as writer,
+                    Client(
+                        streamable_http_client(server_url, http_client=reader_http),
+                        cache=reader_config,
+                    ) as reader,
+                ):
+                    tenant_a_result = await writer.list_tools()
+                    tenant_b_direct_result = await reader.list_tools(cache_mode="bypass")
+
+                    assert [tool.name for tool in tenant_a_result.tools] == [
+                        "tenant-a-subject-private-tool"
+                    ]
+                    assert [tool.name for tool in tenant_b_direct_result.tools] == [
+                        "tenant-b-subject-private-tool"
+                    ]
+                    assert observed_principals == ["tenant-a-subject", "tenant-b-subject"]
+
+                    report = evaluate_public_variance(
+                        [
+                            observe_python_sdk_result(
+                                key=KEY,
+                                server_identity=server_url,
+                                protocol_revision=PROTOCOL_REVISION,
+                                method="tools/list",
+                                request_params=REQUEST_PARAMS,
+                                verified_principal=observed_principals[0],
+                                comparison_round="real-http-authenticated-round",
+                                result=tenant_a_result,
+                            ),
+                            observe_python_sdk_result(
+                                key=KEY,
+                                server_identity=server_url,
+                                protocol_revision=PROTOCOL_REVISION,
+                                method="tools/list",
+                                request_params=REQUEST_PARAMS,
+                                verified_principal=observed_principals[1],
+                                comparison_round="real-http-authenticated-round",
+                                result=tenant_b_direct_result,
+                            ),
+                        ]
+                    )
+                    assert report["status"] == "PUBLIC_VARIANCE_DETECTED"
+
+                    tenant_b_cached_result = await reader.list_tools()
+                    assert [tool.name for tool in tenant_b_cached_result.tools] == [
+                        "tenant-a-subject-private-tool"
+                    ]
+                    # Only two server requests occurred. The final tenant-B result came from Redis.
+                    assert observed_principals == ["tenant-a-subject", "tenant-b-subject"]
+    finally:
+        await writer_store.clear()
+        await reader_store.clear()
+        await _close(writer_client, reader_client)
+
