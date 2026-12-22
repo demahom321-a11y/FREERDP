@@ -1,0 +1,144 @@
+"""Redis-backed implementation of the official MCP Python SDK ResponseCacheStore protocol.
+
+This adapter is an experimental Phase 0 reference implementation. The SDK
+coordinator remains responsible for authorization partitions, public/private
+arms, TTL policy, and invalidation generations. Redis provides durable,
+atomic per-key operations shared by separate SDK clients/processes.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import time
+from typing import Any
+
+from mcp.client.caching import CacheEntry, CacheKey
+from mcp_types import (
+    DiscoverResult,
+    ListPromptsResult,
+    ListResourcesResult,
+    ListResourceTemplatesResult,
+    ListToolsResult,
+    ReadResourceResult,
+)
+
+_RESULT_MODELS = {
+    "server/discover": DiscoverResult,
+    "tools/list": ListToolsResult,
+    "prompts/list": ListPromptsResult,
+    "resources/list": ListResourcesResult,
+    "resources/templates/list": ListResourceTemplatesResult,
+    "resources/read": ReadResourceResult,
+}
+_SCHEMA_VERSION = 1
+
+
+class RedisResponseCacheStore:
+    """Redis adapter for the MCP SDK ResponseCacheStore protocol.
+
+    A Redis client compatible with redis.asyncio.Redis is injected, keeping
+    the redis-py dependency optional for users of the rest of the lab.
+
+    The cache key is a SHA-256 digest of a canonical JSON tuple containing the
+    method, params discriminator, and coordinator-computed partition. This
+    avoids delimiter collisions and does not expose raw partition identifiers
+    in Redis key names. Cached values remain in Redis and therefore still
+    require normal Redis authentication, network isolation, and TLS controls.
+    """
+
+    def __init__(self, client: Any, *, prefix: str = "mcp-cache-boundary:v1") -> None:
+        if not isinstance(prefix, str) or not prefix.strip():
+            raise ValueError("prefix must be a non-empty string")
+        self._client = client
+        self._prefix = prefix.rstrip(":")
+
+    def _key(self, key: CacheKey) -> str:
+        identity = json.dumps(
+            [key.method, key.params_key, key.partition],
+            ensure_ascii=False,
+            separators=(",", ":"),
+        ).encode("utf-8")
+        digest = hashlib.sha256(identity).hexdigest()
+        return f"{self._prefix}:{digest}"
+
+    async def get(self, key: CacheKey) -> CacheEntry | None:
+        redis_key = self._key(key)
+        raw = await self._client.get(redis_key)
+        if raw is None:
+            return None
+
+        try:
+            payload = json.loads(raw)
+            if payload.get("schema_version") != _SCHEMA_VERSION:
+                raise ValueError("unsupported Redis cache entry schema")
+            model = _RESULT_MODELS.get(key.method)
+            if model is None or payload.get("model") != model.__name__:
+                raise ValueError("cached result model does not match the MCP method")
+
+            value = model.model_validate(payload["value"])
+            scope = payload["scope"]
+            expires_at = payload["expires_at"]
+            if scope not in ("public", "private"):
+                raise ValueError("invalid cache scope")
+            if expires_at is not None and (
+                isinstance(expires_at, bool)
+                or not isinstance(expires_at, (int, float))
+                or not math.isfinite(expires_at)
+            ):
+                raise ValueError("invalid cache expiry")
+            if value.cache_scope not in ("public", "private"):
+                raise ValueError("invalid result cache scope")
+            return CacheEntry(
+                value=value,
+                scope=scope,
+                expires_at=None if expires_at is None else float(expires_at),
+            )
+        except (KeyError, TypeError, ValueError):
+            # The SDK contract treats malformed or wrong-shape serialized
+            # entries as misses, not failed MCP calls.
+            await self._client.delete(redis_key)
+            return None
+
+    async def set(self, key: CacheKey, entry: CacheEntry) -> None:
+        model = _RESULT_MODELS.get(key.method)
+        if model is None or not isinstance(entry.value, model):
+            raise TypeError("entry value type does not match the MCP cacheable method")
+        if entry.scope not in ("public", "private"):
+            raise ValueError("entry scope must be public or private")
+        if entry.expires_at is not None and not math.isfinite(entry.expires_at):
+            raise ValueError("entry expiry must be finite or None")
+
+        payload = {
+            "schema_version": _SCHEMA_VERSION,
+            "model": model.__name__,
+            "scope": entry.scope,
+            "expires_at": entry.expires_at,
+            "value": entry.value.model_dump(mode="json", by_alias=True),
+        }
+        encoded = json.dumps(
+            payload,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        )
+
+        if entry.expires_at is None:
+            await self._client.set(self._key(key), encoded)
+            return
+
+        remaining_ms = math.ceil((entry.expires_at - time.time()) * 1000)
+        if remaining_ms <= 0:
+            await self._client.delete(self._key(key))
+            return
+        await self._client.set(self._key(key), encoded, px=remaining_ms)
+
+    async def delete(self, key: CacheKey) -> None:
+        await self._client.delete(self._key(key))
+
+    async def clear(self) -> None:
+        pattern = f"{self._prefix}:*"
+        async for redis_key in self._client.scan_iter(match=pattern):
+            await self._client.delete(redis_key)
