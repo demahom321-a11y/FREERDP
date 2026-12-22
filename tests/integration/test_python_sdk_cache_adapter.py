@@ -78,7 +78,7 @@ def _observation(principal: str, result: ListToolsResult):
 
 
 def test_pinned_official_sdk_version_and_cache_config_contract() -> None:
-    assert version("mcp") == "2.4.1"
+    assert version("mcp") == "2.4.0"
 
     store = InMemoryResponseCacheStore()
     config = CacheConfig(
