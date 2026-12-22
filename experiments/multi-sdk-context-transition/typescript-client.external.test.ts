@@ -40,6 +40,13 @@ function toolJson(result: { content?: Array<{ type: string; text?: string }> }):
     return payload as JsonObject;
 }
 
+function recipientEpochGuard(result: JsonObject, currentEpoch: unknown): JsonObject {
+    if (result['issued_epoch'] !== currentEpoch) {
+        throw new Error('tool result belongs to a stale authorization epoch');
+    }
+    return result;
+}
+
 describe('official TypeScript SDK Streamable HTTP context-transition probe', () => {
     it('rejects a result released after its captured epoch and accepts a fresh result', async () => {
         const scenarioPath = requiredEnv('MCPRC_SCENARIO_PATH');
@@ -80,13 +87,22 @@ describe('official TypeScript SDK Streamable HTTP context-transition probe', () 
             const current = toolJson(
                 await client.callTool({ name: scenario.current_epoch_tool, arguments: {} })
             );
-            const staleRejected = stale['issued_epoch'] !== current['epoch'];
+            let staleRejected = false;
+            try {
+                recipientEpochGuard(stale, current['epoch']);
+            } catch (error) {
+                if (!(error instanceof Error) || !error.message.includes('stale authorization epoch')) {
+                    throw error;
+                }
+                staleRejected = true;
+            }
             expect(staleRejected).toBe(true);
 
             const fresh = toolJson(
                 await client.callTool({ name: scenario.fresh_tool, arguments: {} })
             );
-            const freshAccepted = fresh['issued_epoch'] === current['epoch'];
+            recipientEpochGuard(fresh, current['epoch']);
+            const freshAccepted = true;
             expect(freshAccepted).toBe(true);
 
             const packagePath = new URL('../../package.json', import.meta.url);
