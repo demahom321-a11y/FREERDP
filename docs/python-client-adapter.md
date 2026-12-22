@@ -4,7 +4,7 @@
 
 ## Pin and install
 
-The integration is intentionally pinned to the official SDK release `mcp==2.4.0`:
+The integration is intentionally pinned to the official SDK release `mcp==2.4.1`:
 
 ```bash
 python -m pip install "mcp-release-check[mcp-adapter]"
