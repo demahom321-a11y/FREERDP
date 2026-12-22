@@ -46,10 +46,10 @@ const contextA: TrustedContextFixture = {
     policyEpoch: 7
 };
 
-function authInfo(context: TrustedContextFixture): AuthInfo {
+function authInfo(context: TrustedContextFixture, clientId = 'shared-mcp-client'): AuthInfo {
     return {
         token: 'synthetic-fixture-only-not-a-credential',
-        clientId: 'shared-mcp-client',
+        clientId,
         scopes: [...context.scopes],
         extra: {
             iss: context.issuer,
@@ -197,6 +197,31 @@ describe('TasksExtension context lifecycle assurance', () => {
         expect(foreignGet.error).toMatchObject({ code: ProtocolErrorCode.InvalidParams, message: 'Task not found' });
         expect(foreignUpdate.error).toEqual(foreignGet.error);
         expect(foreignCancel.error).toEqual(foreignGet.error);
+
+        // Mutate one binding dimension at a time. Each must produce the same
+        // non-enumerating denial, including changes to only issuer, subject,
+        // audience, tenant, effective scopes, policy epoch, or OAuth client.
+        const isolatedContextChanges: Array<{
+            context: TrustedContextFixture;
+            clientId?: string;
+        }> = [
+            { context: { ...contextA, issuer: 'https://other-issuer.example.test/' } },
+            { context: { ...contextA, subject: 'user-99' } },
+            { context: { ...contextA, audience: 'other-api' } },
+            { context: { ...contextA, tenant: 'tenant-b' } },
+            { context: { ...contextA, scopes: ['reports:read'] } },
+            { context: { ...contextA, policyEpoch: contextA.policyEpoch + 1 } },
+            { context: contextA, clientId: 'another-oauth-client' }
+        ];
+        for (const changed of isolatedContextChanges) {
+            const denied = await rpc(
+                tasks,
+                'tasks/get',
+                { taskId },
+                authInfo(changed.context, changed.clientId)
+            );
+            expect(denied.error).toEqual(foreignGet.error);
+        }
 
         // Same user, tenant and scopes as A, but a new monotonic policy epoch:
         // the old task must not become reachable when the context returns to A.
