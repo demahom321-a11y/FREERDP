@@ -150,9 +150,7 @@ async def _capture() -> dict[str, object]:
                 no_new_server_request_on_replay = after_cached == after_direct
 
                 private_before = await _read_metrics(writer_http, base_url)
-                tenant_a_private_result = await writer.read_resource(
-                    "phase0://resource/private"
-                )
+                tenant_a_private_result = await writer.read_resource("phase0://resource/private")
                 tenant_b_private_direct_result = await reader.read_resource(
                     "phase0://resource/private"
                 )
