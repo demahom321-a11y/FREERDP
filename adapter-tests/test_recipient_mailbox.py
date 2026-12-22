@@ -54,9 +54,7 @@ class TrustedInvocationContextMiddleware:
             authorization = dict(scope.get("headers", ())).get(b"authorization")
             context = self.contexts.get(authorization)
             if context is None:
-                await JSONResponse({"error": "unauthorized"}, status_code=401)(
-                    scope, receive, send
-                )
+                await JSONResponse({"error": "unauthorized"}, status_code=401)(scope, receive, send)
                 return
             state = scope.setdefault("state", {})
             state["mcp_invocation_id"], state["mcp_epoch"] = context
