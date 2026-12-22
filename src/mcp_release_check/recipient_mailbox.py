@@ -12,7 +12,7 @@ from typing import Any, Literal
 
 from .sqlite_fence import FenceVerdict, SQLiteContextEpochFence
 
-DeliverySettlement = Literal["sent", "unknown", "discarded"]
+DeliverySettlement = Literal["sent", "unknown", "discarded", "busy"]
 
 
 class RecipientResultRejected(RuntimeError):
@@ -106,8 +106,8 @@ class InvocationEpochMailbox:
         row once; receive() performs the final check again immediately before
         exposing the payload to request code.
         """
-        if outcome not in ("sent", "unknown", "discarded"):
-            raise ValueError("outcome must be 'sent', 'unknown', or 'discarded'")
+        if outcome not in ("sent", "unknown", "discarded", "busy"):
+            raise ValueError("outcome must be 'sent', 'unknown', 'discarded', or 'busy'")
         if self._settled.is_set():
             raise RuntimeError("This invocation mailbox is already settled.")
         if outcome == "sent":
