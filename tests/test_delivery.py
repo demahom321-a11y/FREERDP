@@ -86,7 +86,7 @@ async def test_dispatcher_holds_gate_during_send_and_renews_it(tmp_path: Path):
     fence = SQLiteContextEpochFence(
         database,
         binding(),
-        dispatch_lease_seconds=0.06,
+        dispatch_lease_seconds=0.5,
     )
     delivery_id = enqueue_one(fence, operation_id="dispatcher-op")
     entered = asyncio.Event()
@@ -105,7 +105,7 @@ async def test_dispatcher_holds_gate_during_send_and_renews_it(tmp_path: Path):
         fence,
         resolve_payload=resolve,
         send=send,
-        heartbeat_interval_seconds=0.01,
+        heartbeat_interval_seconds=0.05,
     )
     task = asyncio.create_task(dispatcher.deliver_next("delivery-worker"))
     await asyncio.wait_for(entered.wait(), timeout=2)
@@ -113,9 +113,9 @@ async def test_dispatcher_holds_gate_during_send_and_renews_it(tmp_path: Path):
     other_worker = SQLiteContextEpochFence(
         database,
         binding(),
-        dispatch_lease_seconds=0.06,
+        dispatch_lease_seconds=0.5,
     )
-    await asyncio.sleep(0.10)
+    await asyncio.sleep(0.75)
     with pytest.raises(ActiveDeliveryGateError):
         other_worker.transition(binding(server="e"))
 
