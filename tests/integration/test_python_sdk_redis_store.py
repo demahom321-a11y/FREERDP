@@ -484,3 +484,30 @@ async def test_real_http_clients_with_verified_bearer_subjects_share_public_redi
         await writer_store.clear()
         await reader_store.clear()
         await _close(writer_client, reader_client)
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    ["phase0:*", "phase0:?", "phase0:[ab]", r"phase0:\\*"],
+)
+async def test_redis_store_rejects_glob_metacharacters_in_prefix(prefix: str) -> None:
+    with pytest.raises(ValueError, match="Redis glob metacharacters"):
+        RedisResponseCacheStore(object(), prefix=prefix)
+
+
+async def test_redis_store_does_not_persist_entries_without_freshness_expiry(
+    redis_url: str,
+) -> None:
+    client = Redis.from_url(redis_url)
+    prefix = f"phase0-no-expiry:{uuid4().hex}"
+    store = RedisResponseCacheStore(client, prefix=prefix)
+    key = CacheKey("tools/list", "", "partition")
+
+    try:
+        await store.set(key, CacheEntry(_result("never-fresh"), "public", None))
+
+        assert await client.exists(store._key(key)) == 0
+        assert await store.get(key) is None
+    finally:
+        await store.clear()
+        await client.aclose()
