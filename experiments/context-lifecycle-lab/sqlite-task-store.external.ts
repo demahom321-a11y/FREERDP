@@ -405,7 +405,8 @@ export class SQLiteTaskStore implements TaskStore {
             if (TERMINAL.has(row.status)) return true;
             this.#database.prepare(
                 'UPDATE mcp_tasks SET status = ?, last_updated_at = ?, ' +
-                    'pending_requests_json = NULL, pending_responses_json = NULL, input_responses_json = NULL ' +
+                    'pending_requests_json = NULL, pending_responses_json = NULL, input_responses_json = NULL, ' +
+                    'worker_owner = NULL, lease_until = NULL, fencing_token = fencing_token + 1 ' +
                     'WHERE task_id = ?'
             ).run('cancelled', this.#now(), taskId);
             return true;
@@ -479,6 +480,7 @@ export class SQLiteTaskStore implements TaskStore {
             this.#database.prepare(
                 'UPDATE mcp_tasks SET status = ?, result_json = ?, error_json = NULL, ' +
                     'pending_requests_json = NULL, pending_responses_json = NULL, input_responses_json = NULL, ' +
+                    'worker_owner = NULL, lease_until = NULL, fencing_token = fencing_token + 1, ' +
                     'last_updated_at = ? WHERE task_id = ?'
             ).run('completed', JSON.stringify(result), this.#now(), taskId);
         });
@@ -495,6 +497,7 @@ export class SQLiteTaskStore implements TaskStore {
             this.#database.prepare(
                 'UPDATE mcp_tasks SET status = ?, status_message = ?, error_json = ?, result_json = NULL, ' +
                     'pending_requests_json = NULL, pending_responses_json = NULL, input_responses_json = NULL, ' +
+                    'worker_owner = NULL, lease_until = NULL, fencing_token = fencing_token + 1, ' +
                     'last_updated_at = ? WHERE task_id = ?'
             ).run('failed', error.message, JSON.stringify(error), this.#now(), taskId);
         });
