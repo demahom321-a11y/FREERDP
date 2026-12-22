@@ -152,10 +152,19 @@ def main() -> None:
         "test_case_count": len(runs),
         "limitations": [
             "The fixture is deterministic, local-only, and does not use a production authorization provider.",
-            "The epoch comparison is a host/application-level post-call guard in each runner; the SDKs do not independently implement this policy.",
+            (
+                "The epoch comparison is a host/application-level post-call guard in each runner; "
+                "the SDKs do not independently implement this policy."
+            ),
             "The probe does not establish a vulnerability, cross-tenant exposure, or prevalence.",
-            "This probe does not test concurrent workers, multi-host consistency, durable task execution, or exactly-once delivery.",
-            "The fixture returns a completed stale result after transition; it does not simulate remote rollback of a tool side effect.",
+            (
+                "This probe does not test concurrent workers, multi-host consistency, durable task "
+                "execution, or exactly-once delivery."
+            ),
+            (
+                "The fixture returns a completed stale result after transition; it does not simulate "
+                "remote rollback of a tool side effect."
+            ),
         ],
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
