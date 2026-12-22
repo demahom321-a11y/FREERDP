@@ -98,7 +98,21 @@ jobs:
           retention-days: 30
 
   python-sdk-cache-adapter:
-    name: Python SDK cache adapter (pinned 2.4.0)
+    name: Python SDK cache adapters (pinned 2.4.0 + Redis)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      redis:
+        image: redis:7.4.2-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      MCPRC_REDIS_URL: redis://localhost:6379/15
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
