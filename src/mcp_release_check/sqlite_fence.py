@@ -1141,7 +1141,7 @@ class SQLiteContextEpochFence(ContextEpochFence):
 
         row = connection.execute(
             """
-            SELECT operation_id, fence_id, epoch, binding_json, invocation_id,
+            SELECT delivery_id, operation_id, fence_id, epoch, binding_json, invocation_id,
                    status, worker_id, claim_token
             FROM mcp_fence_deliveries
             WHERE fence_key = ? AND invocation_id = ?
