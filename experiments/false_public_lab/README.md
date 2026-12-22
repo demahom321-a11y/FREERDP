@@ -69,7 +69,9 @@ identity, and `share_public=True`:
 This proves the false-public cache-hit mechanism through the actual SDK
 Streamable HTTP client/server and Redis adapter. The test identities and data
 are synthetic, and the verifier is a test verifier rather than a production
-IdP or JWT-signature verifier.
+IdP or JWT-signature verifier. It exercises the SDK's real Bearer middleware,
+but it does not validate production JWT signatures or integrate with an external
+identity provider.
 
 Run locally after starting Redis and installing the pinned test dependencies:
 
