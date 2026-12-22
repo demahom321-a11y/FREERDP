@@ -20,6 +20,50 @@ export PHASE0_TOKEN_A="$TOKEN_A"
 export PHASE0_TOKEN_B="$TOKEN_B"
 export MCPRC_COMPARISON_OUT="$OUT"
 
+python - "$OUT/environment.json" <<'PY'
+import importlib.metadata
+import json
+import os
+import platform
+import subprocess
+import sys
+from pathlib import Path
+
+import redis
+
+def version(command: list[str]) -> str:
+    completed = subprocess.run(
+        command,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return completed.stdout.strip()
+
+redis_client = redis.Redis.from_url(
+    os.environ["MCPRC_REDIS_URL"],
+    socket_connect_timeout=5,
+)
+redis_server_version = redis_client.info("server").get("redis_version")
+environment = {
+    "os": platform.platform(),
+    "machine": platform.machine(),
+    "python_version": platform.python_version(),
+    "python_implementation": platform.python_implementation(),
+    "node_version": version(["node", "--version"]),
+    "npm_version": version(["npm", "--version"]),
+    "mcp_python_sdk": importlib.metadata.version("mcp"),
+    "redis_python_client": importlib.metadata.version("redis"),
+    "redis_server": redis_server_version,
+    "protocol_revision": "2026-07-28",
+}
+Path(sys.argv[1]).write_text(
+    json.dumps(environment, indent=2, sort_keys=True) + "\\n",
+    encoding="utf-8",
+)
+redis_client.close()
+PY
+
 python -m experiments.competitor_comparison.server --host "$HOST" --port "$PORT" \
   >"$OUT/server.stdout.log" 2>"$OUT/server.stderr.log" &
 SERVER_PID=$!

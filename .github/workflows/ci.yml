@@ -238,6 +238,7 @@ jobs:
             ${{ github.workspace }}/.context-transition-evidence/context-transition-run.json
             ${{ runner.temp }}/context-transition-verdict.json
           if-no-files-found: warn
+          include-hidden-files: false
           retention-days: 30
 
   competitor-comparison:

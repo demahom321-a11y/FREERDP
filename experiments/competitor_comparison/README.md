@@ -67,12 +67,12 @@ python -m pip install "mcp==2.4.0" "redis==5.2.1" "uvicorn==0.34.2"
 bash scripts/run_phase0_competitor_comparison.sh
 ```
 
-The runner writes raw standard output/error, Conformance wire artifacts,
+The runner writes `environment.json`, raw standard output/error, Conformance wire artifacts,
 MCPJam JSON summaries, RugSnare baseline/diff JSON, the oracle result, exit
 codes, and a SHA-256 manifest under
 `MCPRC_COMPARISON_OUT`. The CI artifact is retained for 30 days.
 
-The manifest hashes the visible files included in the uploaded ZIP (excluding `manifest.json` itself). Tool-private working state such as RugSnare's hidden `.rugsnare/` directory is intentionally excluded from both the artifact and manifest; the retained scan/diff JSON is the auditable result.
+The manifest hashes the visible files included in the uploaded ZIP (excluding `manifest.json` itself). Tool-private working state such as RugSnare's hidden `.rugsnare/` directory is intentionally excluded from both the artifact and manifest; the retained scan/diff JSON is the auditable result. The runner also records `environment.json` with the platform, Python/Node/npm versions, pinned Python SDK/client versions, and Redis server version. `manifest.json` includes a normalized `coverage_matrix` that distinguishes native checks from the custom oracle and lists the unsupported or unmeasured cases.
 
 This fixture intentionally uses synthetic data and a test TokenVerifier. It
 does not demonstrate a leak in Mistral, OpenAI, Anthropic, Microsoft, MCPJam,
