@@ -69,8 +69,9 @@ jobs:
       - name: Install the pinned official Python SDK
         run: |
           python -m pip install --upgrade pip
+          python -m pip install -e vendor/python-sdk/src/mcp-types
           python -m pip install -e vendor/python-sdk
-          python -c "import mcp, uvicorn; print('Python SDK:', mcp.__file__); print('Uvicorn:', uvicorn.__version__)"
+          python -c "import mcp, mcp_types, uvicorn; print('Python SDK:', mcp.__file__); print('MCP types:', mcp_types.__file__); print('Uvicorn:', uvicorn.__version__)"
 
       - name: Start the shared Streamable HTTP fixture
         run: |
