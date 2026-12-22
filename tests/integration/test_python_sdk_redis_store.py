@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import time
 from uuid import uuid4
@@ -511,3 +512,102 @@ async def test_redis_store_does_not_persist_entries_without_freshness_expiry(
     finally:
         await store.clear()
         await client.aclose()
+
+
+@pytest.mark.anyio
+async def test_redis_store_rejects_promoting_a_private_result_to_the_public_arm(
+    redis_url: str,
+) -> None:
+    client = Redis.from_url(redis_url)
+    prefix = f"phase0-scope-mismatch-set:{uuid4().hex}"
+    store = RedisResponseCacheStore(client, prefix=prefix)
+    key = CacheKey("tools/list", "", "partition")
+
+    try:
+        private_result = _result("private-result", scope="private")
+        with pytest.raises(ValueError, match="explicit public hint"):
+            await store.set(
+                key,
+                CacheEntry(
+                    value=private_result,
+                    scope="public",
+                    expires_at=time.time() + 30,
+                ),
+            )
+        assert await client.exists(store._key(key)) == 0
+    finally:
+        await store.clear()
+        await client.aclose()
+
+
+@pytest.mark.anyio
+async def test_redis_store_treats_tampered_public_scope_with_private_result_as_a_miss(
+    redis_url: str,
+) -> None:
+    client = Redis.from_url(redis_url)
+    prefix = f"phase0-scope-mismatch-get:{uuid4().hex}"
+    store = RedisResponseCacheStore(client, prefix=prefix)
+    key = CacheKey("tools/list", "", "partition")
+    redis_key = store._key(key)
+
+    try:
+        await store.set(
+            key,
+            CacheEntry(
+                value=_result("private-result", scope="private"),
+                scope="private",
+                expires_at=time.time() + 30,
+            ),
+        )
+        raw = await client.get(redis_key)
+        assert raw is not None
+        payload = json.loads(raw)
+        payload["scope"] = "public"
+        await client.set(redis_key, json.dumps(payload), px=30_000)
+
+        assert await store.get(key) is None
+        assert await client.exists(redis_key) == 0
+    finally:
+        await store.clear()
+        await client.aclose()
+
+
+@pytest.mark.anyio
+async def test_redis_store_preserves_unhinted_legacy_results_in_private_arm(
+    redis_url: str,
+) -> None:
+    client = Redis.from_url(redis_url)
+    prefix = f"phase0-legacy-private:{uuid4().hex}"
+    store = RedisResponseCacheStore(client, prefix=prefix)
+    key = CacheKey("tools/list", "", "partition")
+    legacy_value = ListToolsResult.model_validate(
+        {
+            "tools": [
+                {
+                    "name": "legacy-tool",
+                    "inputSchema": {"type": "object", "properties": {}},
+                }
+            ],
+            "ttlMs": 30_000,
+        }
+    )
+
+    try:
+        assert legacy_value.cache_scope is None
+        await store.set(
+            key,
+            CacheEntry(
+                value=legacy_value,
+                scope="private",
+                expires_at=time.time() + 30,
+            ),
+        )
+        loaded = await store.get(key)
+        assert loaded is not None
+        assert loaded.scope == "private"
+        assert loaded.value.cache_scope is None
+        assert loaded.value.tools[0].name == "legacy-tool"
+    finally:
+        await store.clear()
+        await client.aclose()
+
