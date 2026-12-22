@@ -120,10 +120,12 @@ mailbox = InvocationEpochMailbox(
     epoch=request.state.mcp_epoch,
 )
 
+
 # Register this exact mailbox in a host-owned, invocation-keyed registry.
 # The awaited dispatcher callback:
 def deliver_to_request(invocation_id: str, epoch: int, payload) -> None:
     mailboxes[invocation_id].publish(invocation_id, epoch, payload)
+
 
 # In the matching request handler:
 result = await mailbox.receive()
