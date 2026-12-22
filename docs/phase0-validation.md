@@ -132,3 +132,30 @@ The controlled comparison is now complete on the same synthetic fixture, with na
 **External gate tracker:** [Issue #23: Phase 0 external maintainer validation and controlled competitor comparison](https://github.com/demahom321-a11y/mcp-tool-contract/issues/23) tracks the remaining human validation, independently reviewed use cases, raw-output competitor comparison, and independently reproducible read-only public-server capture.
 
 **Decision:** Phase 0's local engineering proof and synthetic competitor comparison are complete. PR #22 current branch head `13951419282e51c3988544539a1b11f405631e27` passed 8/8 PR CI jobs [#51125792843](https://github.com/demahom321-a11y/mcp-tool-contract/actions/runs/51125792843). PR #24 current branch head `66dc46a6503b6d15a1f7937cb9e5a6523d37c678` passed 9/9 PR CI jobs [#51125218625](https://github.com/demahom321-a11y/mcp-tool-contract/actions/runs/51125218625), with comparison artifact [17575392207](https://github.com/demahom321-a11y/mcp-tool-contract/actions/runs/51125218625/artifacts/17575392207). Phase 0 remains **OPEN / NOT GO**: no human engineering maintainer response has validated the findings, two independent product use cases have not been independently reviewed, no authorized third-party production or public-server capture has been reproduced, and the private-scope fixture branch remains to be added. The controlled comparison is synthetic and does not establish an incident in any named product or production data exposure. No PR is merged and `main` remains unchanged; release work is deferred.
+
+
+## Evidence update: independent use cases and external reproducibility (2026-12-22)
+
+### Stage 6: independent use-case validation
+
+Two independent product codebases have now been reviewed, with different root causes:
+
+- **Mistral Vibe #1240:** a reproduced stale-tool-discovery case. The reporter says it still occurs on Vibe 3.2.7 (2026-12-20). A source audit of Vibe main at `d2fb53228473fdce43f012b7ceb4a2249a4aa32d` found a 24-hour legacy descriptor-cache default, memory/persistent cache-hit paths keyed by server/authorization identity rather than tool-list content, and no tool-list-change callback in the inspected MCP transport construction. This is a source audit plus upstream reporter reproduction, not a Vibe 3.2.7 black-box run or maintainer confirmation.
+- **DeerFlow #5060:** a cross-event-loop MCP cache re-initialization failure. Upstream PR #5062 was merged on 2026-09-04 and added regression tests for successive and contended `asyncio.run()` loops. We independently reproduced the underlying Python lock-binding failure in `experiments/independent_use_cases/test_deerflow_lifecycle_repros.py` and confirmed the loop-local lock control passes. The local suite also reproduced the separate event-loop blocking mechanism from DeerFlow #5172; that distinct issue was fixed in PR #5217 on 2026-09-12.
+
+The distinct root causes and their limits are documented in [phase0-independent-use-cases.md](phase0-independent-use-cases.md). The gap beyond Conformance 0.2.0, MCPJam CLI 7.4.0, and RugSnare 1.8.0 is **cache/discovery lifecycle correctness**: notification-driven re-listing, persistent descriptor-cache invalidation, cross-loop cache re-initialization, and non-blocking Gateway waits. The pinned native tools validate server cache hints or snapshot differences; they do not exercise these client/runtime lifecycle transitions.
+
+A third corroborating report, Anthropic Claude MCP issue #1182, describes stale conversation tool surfaces after a live subscription notification. It is not counted among the two primary validations because the client is closed-source and no maintainer confirmation was found.
+
+### Stage 7: public-server capture alternative adopted
+
+No third-party public MCP endpoint was contacted. There is no written operator authorization in the evidence set, and public reachability alone is not permission to probe a service.
+
+The project has adopted the consent-first fallback documented in [phase0-public-capture-alternative.md](phase0-public-capture-alternative.md):
+- Prefer a live public-server capture only after written permission for exact read-only methods and test window.
+- Otherwise accept two independently operated, isolated loopback replays of pinned public upstream reproductions, using synthetic data, read-only discovery/notification methods, sanitized JSONL traces, and verified SHA-256 manifests.
+- The alternative validates technical reproducibility only. It does not demonstrate a production incident or ecosystem prevalence.
+
+The alternative is documented and adopted as a gate path, but its independent second-operator replay has not yet been received. Stage 7 therefore remains open until that replay is complete or Path A is performed under written authorization.
+
+**Current decision remains OPEN / NOT GO.** The independent-use-case evidence is materially stronger, but the external second-operator replay and two-team maintainer confirmation are still outstanding. No production exposure or named-product vulnerability is claimed.
