@@ -42,7 +42,30 @@ The SQLite Tasks probe is a test-only implementation of the official SDK `TaskSt
 6. It verifies persisted TTL expiry and rejects invalid TTL/poll interval values.
 7. It stores only an HMAC of the principal, not the principal string itself. The test HMAC key is synthetic and supplied by the test process.
 
-The adapter uses SQLite WAL mode, `synchronous=FULL`, a busy timeout, and `BEGIN IMMEDIATE` around state transitions. The tests prove same-host file-backed persistence and independent local process access only. They do not prove a durable job scheduler, process leases, worker heartbeats, crash-safe exactly-once execution, multi-host transactions, or production encryption/key management. Free-form task context is stored as task data and must not contain credentials or secrets.
+The adapter uses SQLite WAL mode, `synchronous=FULL`, a busy timeout, and `BEGIN IMMEDIATE` around state transitions. Its worker extension adds an atomic lease claim, lease renewal, a monotonically increasing fencing token, and lease-guarded progress/input/completion/failure operations. The tests now cover an actual `SIGKILL` after lease acquisition, expiry and recovery by a second process, rejection of the old worker's completion, early-claim denial, expired-heartbeat denial, cancellation invalidation, and upgrading a database created with the prior schema.
+
+This remains a same-host experiment, not a production scheduler. It does not provide multi-host transactions, a worker supervisor, automatic retry policy, external side-effect exactly-once semantics, encryption-at-rest, or production key management. Every external side-effect sink would need its own idempotency or fencing enforcement; a database lease alone cannot retract an already-issued remote request. Wall-clock lease deadlines also require a reviewed clock policy. Free-form task context is stored as task data and must not contain credentials or secrets.
+
+### Worker lease and fencing extension
+
+The additional worker-coordination layer uses four persisted fields:
+
+- \`worker_owner\`: opaque worker instance ID holding the current lease.
+- \`lease_until\`: absolute lease deadline in milliseconds.
+- \`fencing_token\`: monotonically increasing generation, incremented on every successful claim and on terminal/cancel invalidation.
+- \`attempt_count\`: successful claims, including recovery claims.
+
+The worker lifecycle is:
+
+1. \`claimLease(taskId, workerId, access, leaseMs)\` acquires an unclaimed or expired task within a write transaction. An unexpired lease is not stolen.
+2. \`renewLease(lease, access, leaseMs)\` succeeds only for the current owner/token and only before the persisted deadline. An expired worker cannot revive its own lease.
+3. Worker-side writes use \`updateStatusWithLease\`, \`requestInputWithLease\`, \`takeInputResponsesWithLease\`, \`completeWithLease\`, and \`failWithLease\`. Each checks the persisted owner, token, principal binding, and expiry inside the same transaction as the write.
+4. Client cancellation and non-worker terminal operations clear the owner/deadline and advance the fencing generation, so a previously issued lease cannot continue writing.
+5. If a worker process dies, a later worker may claim after expiry. Its fencing token is larger. The former worker's stale progress/completion is rejected even if it wakes up after the replacement has claimed the task.
+
+The source-pinned probes exercise a worker process killed with \`SIGKILL\` after its lease commit, followed by a second process reclaiming and completing the task. They also test a deterministic clock transition around renewal and expiry, cancellation invalidation, and migration from the previous table schema.
+
+**Fencing boundary:** the token protects writes that go through this TaskStore. It does not magically stop a stale worker from making an HTTP request, sending an email, or committing to another database. A production integration must pass the fencing generation or an idempotency key to each side-effect boundary and make that boundary reject stale generations. Leases also do not provide exactly-once execution.
 
 ### Events
 
@@ -112,7 +135,7 @@ The evidence manifest records the exact upstream commit, relevant source-file SH
 
 - Authentication contexts are synthetic `AuthInfo` objects. No real OAuth authorization server, JWT verifier, OIDC provider, or production host middleware is exercised.
 - The example's `principal` callbacks are test fixtures. The production host is responsible for trustworthy claim validation, tenant derivation, effective-permission derivation, and monotonic policy epochs.
-- The original Tasks principal-isolation probes use the SDK's `InMemoryTaskStore`. The additional SQLite probe is an experimental, test-only `TaskStore` implementation with same-host independent-process coverage. It has no durable job-queue lease, heartbeat, worker supervisor, crash-safe exactly-once executor, encryption-at-rest policy, key rotation, or multi-host consistency.
+- The original Tasks principal-isolation probes use the SDK's `InMemoryTaskStore`. The additional SQLite probe is an experimental, test-only `TaskStore` implementation. Its lease and fencing model is only validated for independent local processes on one host. It has no worker supervisor, durable job scheduler, external side-effect fencing, crash-safe exactly-once executor, encryption-at-rest policy, production key rotation, or multi-host consistency.
 - Events use the SDK's in-memory webhook store and a recording sender. No public webhook receiver, DNS resolution, TLS, SSRF boundary, retry queue, or multi-replica database is exercised.
 - Event routing depends on the application's `match` callback. The SDK cannot infer application-specific tenant ownership from arbitrary event payloads.
 - This lane does not prove cross-tenant exposure, production exploitability, prevalence, or exactly-once delivery.
@@ -121,7 +144,7 @@ The evidence manifest records the exact upstream commit, relevant source-file SH
 ## Next validation gates
 
 1. Run the same principal contract against a local, real OIDC/OAuth provider and production-style host middleware, with test users and tenants.
-2. Replace the test-only SQLite Tasks adapter with a production-reviewed store contract: durable worker leases, heartbeats, fencing tokens, crash recovery, server-managed principal-key rotation and a defined secret/context retention policy; add multi-host validation against a database with documented transaction guarantees.
+2. Replace the test-only SQLite Tasks adapter with a production-reviewed store contract: database-server time, atomic lease acquisition, durable worker leases, fencing tokens enforced at each side-effect sink, process supervision, recovery policy, server-managed principal-key rotation and a defined secret/context retention policy; add multi-host validation against a database with documented transaction guarantees.
 3. Extend the worker probes to cover process termination at every state transition, cancel-versus-complete races, retryable task execution, stale worker fencing, partial elicitation updates, expiry cleanup, webhook retries, secret rotation, stale event replay, and recipient-side rejection of an in-flight delivery.
 4. Add an independent maintainer review and compare relevant cases with official MCP conformance coverage.
 5. Only then consider broader claims about real deployment behavior.
