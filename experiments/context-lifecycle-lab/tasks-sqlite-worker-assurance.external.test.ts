@@ -494,9 +494,10 @@ describe('SQLite TaskStore independent-worker assurance', () => {
             },
             limitations: [
                 'SQLite file is shared by independent local processes on one host only.',
-                'This adapter has no durable job-queue lease, heartbeat, or crash-safe exactly-once executor.',
-                'A worker must be supervised and restarted by the host; worker scheduling is outside TaskStore.',
-                'The HMAC key is a synthetic test key supplied by the test process.',
+                'Leases and fencing cover TaskStore writes on one host, not a durable queue scheduler or worker supervisor.',
+                'External side-effect sinks do not enforce the fencing token; exactly-once execution is not provided.',
+                'Lease deadlines use local wall-clock time; clock jumps and skew are not qualified.',
+                'The HMAC key is synthetic test material; production key rotation and secret retention are not implemented.',
                 'The test does not establish multi-host or network-filesystem consistency.'
             ]
         };
