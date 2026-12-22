@@ -127,6 +127,7 @@ class ContextEpochFence:
         self._fence_id = secrets.token_hex(16)
         self._pending: dict[str, OperationLease] = {}
         self._lock = threading.RLock()
+        self._commit_thread_id: int | None = None
 
     @property
     def epoch(self) -> int:
@@ -146,6 +147,8 @@ class ContextEpochFence:
     def transition(self, new_binding: ContextBinding) -> ContextTransition:
         """Install a new binding and advance the epoch when any axis changes."""
         with self._lock:
+            if self._commit_thread_id == threading.get_ident():
+                raise RuntimeError("commit callbacks must not re-enter context transitions")
             previous_epoch = self._epoch
             changed_dimensions = self._binding.changed_dimensions(new_binding)
             if changed_dimensions:
@@ -238,13 +241,17 @@ class ContextEpochFence:
             if not verdict.allowed:
                 return verdict, None
 
-            result = commit()
-            if inspect.isawaitable(result):
-                close = getattr(result, "close", None)
-                if callable(close):
-                    close()
-                raise TypeError("commit callback must be synchronous and local")
-            return verdict, result
+            self._commit_thread_id = threading.get_ident()
+            try:
+                result = commit()
+                if inspect.isawaitable(result):
+                    close = getattr(result, "close", None)
+                    if callable(close):
+                        close()
+                    raise TypeError("commit callback must be synchronous and local")
+                return verdict, result
+            finally:
+                self._commit_thread_id = None
 
     def finish_operation(self, lease: OperationLease) -> bool:
         """Retire an operation lease after it has been released or discarded."""
