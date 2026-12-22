@@ -65,13 +65,16 @@ jobs:
             vendor/typescript-sdk/packages/server/test/ext/tasks/contextLifecycleAssurance.external.test.ts
           cp experiments/context-lifecycle-lab/events-context-lifecycle.external.test.ts \
             vendor/typescript-sdk/packages/server/test/ext/events/contextLifecycleAssurance.external.test.ts
+          cp experiments/context-lifecycle-lab/events-sqlite-store.external.test.ts \
+            vendor/typescript-sdk/packages/server/test/ext/events/contextSqliteStoreAssurance.external.test.ts
 
       - name: Run Tasks and Events lifecycle probes against the official SDK
         working-directory: vendor/typescript-sdk
         run: |
           pnpm --filter @modelcontextprotocol/server test -- \
             test/ext/tasks/contextLifecycleAssurance.external.test.ts \
-            test/ext/events/contextLifecycleAssurance.external.test.ts
+            test/ext/events/contextLifecycleAssurance.external.test.ts \
+            test/ext/events/contextSqliteStoreAssurance.external.test.ts
 
       - name: Emit source-pinned evidence manifest
         run: |
