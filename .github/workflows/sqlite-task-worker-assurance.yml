@@ -86,8 +86,8 @@ jobs:
 
           path = Path(sys.argv[1])
           report = json.loads(path.read_text(encoding="utf-8"))
-          if report["status"] != "PASS" or report["test_case_count"] != 5:
-              raise SystemExit("SQLite TaskStore assurance did not pass all five cases.")
+          if report["status"] != "PASS" or report["test_case_count"] != 6:
+              raise SystemExit("SQLite TaskStore assurance did not pass all six cases.")
           if report["sdk_commit"] != sys.argv[2]:
               raise SystemExit("Evidence does not match the pinned official SDK commit.")
           print(f"SQLite TaskStore status: {report['status']}")
