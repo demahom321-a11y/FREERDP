@@ -9,7 +9,7 @@ import secrets
 from pathlib import Path
 from uuid import uuid4
 
-import httpx
+import httpx2
 from experiments.false_public_lab.oracle import evaluate_public_variance
 from experiments.false_public_lab.python_sdk_adapter import observe_python_sdk_result
 from experiments.false_public_lab.redis_store import RedisResponseCacheStore
@@ -21,7 +21,7 @@ from redis.asyncio import Redis
 _PROTOCOL_REVISION = "2026-07-28"
 
 
-async def _read_metrics(client: httpx.AsyncClient, base_url: str) -> dict[str, int]:
+async def _read_metrics(client: httpx2.AsyncClient, base_url: str) -> dict[str, int]:
     response = await client.get(f"{base_url}/_phase0/metrics")
     response.raise_for_status()
     payload = response.json()
@@ -63,7 +63,7 @@ async def _capture() -> dict[str, object]:
     )
 
     try:
-        async with httpx.AsyncClient(timeout=10.0) as probe:
+        async with httpx2.AsyncClient(timeout=10.0) as probe:
             invalid = await probe.post(
                 server_url,
                 json={},
@@ -72,11 +72,11 @@ async def _capture() -> dict[str, object]:
             before = await _read_metrics(probe, base_url)
 
         async with (
-            httpx.AsyncClient(
+            httpx2.AsyncClient(
                 timeout=20.0,
                 headers={"Authorization": f"Bearer {token_a}"},
             ) as writer_http,
-            httpx.AsyncClient(
+            httpx2.AsyncClient(
                 timeout=20.0,
                 headers={"Authorization": f"Bearer {token_b}"},
             ) as reader_http,
