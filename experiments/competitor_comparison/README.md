@@ -72,6 +72,8 @@ MCPJam JSON summaries, RugSnare baseline/diff JSON, the oracle result, exit
 codes, and a SHA-256 manifest under
 `MCPRC_COMPARISON_OUT`. The CI artifact is retained for 30 days.
 
+The manifest hashes the visible files included in the uploaded ZIP (excluding `manifest.json` itself). Tool-private working state such as RugSnare's hidden `.rugsnare/` directory is intentionally excluded from both the artifact and manifest; the retained scan/diff JSON is the auditable result.
+
 This fixture intentionally uses synthetic data and a test TokenVerifier. It
 does not demonstrate a leak in Mistral, OpenAI, Anthropic, Microsoft, MCPJam,
 RugSnare, Conformance, Redis, or the Python SDK. External maintainer validation

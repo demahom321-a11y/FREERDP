@@ -35,7 +35,13 @@ def _statuses(value: Any) -> list[str]:
 def _artifact_records(root: Path) -> list[dict[str, object]]:
     records = []
     for path in sorted(item for item in root.rglob("*") if item.is_file()):
-        if path.name == "manifest.json":
+        relative_path = path.relative_to(root)
+        # Keep the manifest aligned with the visible files uploaded by
+        # actions/upload-artifact. Hidden working state (notably RugSnare's
+        # .rugsnare directory) is intentionally not exported.
+        if path.name == "manifest.json" or any(
+            part.startswith(".") for part in relative_path.parts
+        ):
             continue
         data = path.read_bytes()
         records.append(
