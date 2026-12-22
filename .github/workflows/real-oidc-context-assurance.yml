@@ -1,0 +1,134 @@
+name: Real OIDC context and epoch assurance
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - ".github/workflows/real-oidc-context-assurance.yml"
+      - "experiments/oidc_context_lab/**"
+      - "src/mcp_release_check/context_fence.py"
+      - "src/mcp_release_check/fingerprints.py"
+      - "src/mcp_release_check/sqlite_fence.py"
+      - "src/mcp_release_check/delivery.py"
+      - "src/mcp_release_check/recipient_mailbox.py"
+      - "pyproject.toml"
+  pull_request:
+    paths:
+      - ".github/workflows/real-oidc-context-assurance.yml"
+      - "experiments/oidc_context_lab/**"
+      - "src/mcp_release_check/context_fence.py"
+      - "src/mcp_release_check/fingerprints.py"
+      - "src/mcp_release_check/sqlite_fence.py"
+      - "src/mcp_release_check/delivery.py"
+      - "src/mcp_release_check/recipient_mailbox.py"
+      - "pyproject.toml"
+
+permissions:
+  contents: read
+
+jobs:
+  real-oidc-context:
+    name: Keycloak OIDC tokens through the recipient epoch gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      KEYCLOAK_IMAGE: quay.io/keycloak/keycloak:26.8.3
+      MCP_OIDC_ISSUER: http://127.0.0.1:8080/realms/mcp-assurance
+      OIDC_EVIDENCE_OUT: ${{ github.workspace }}/.oidc-evidence/real-oidc-context-evidence.json
+
+    steps:
+      - name: Check out MCP Release Check
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install project, MCP adapter and pinned JWT verifier
+        run: |
+          python -m pip install -e ".[dev,mcp-adapter]"
+          python -m pip install "PyJWT[crypto]==2.15.1"
+          python - <<'PY'
+          from importlib.metadata import version
+
+          expected = {"mcp": "2.4.0", "PyJWT": "2.15.1"}
+          for package, target in expected.items():
+              actual = version(package)
+              print(f"{package}: {actual}")
+              if actual != target:
+                  raise SystemExit(f"Expected {package}=={target}; got {actual}")
+          PY
+
+      - name: Check formatting and lint for the OIDC test lane
+        run: |
+          ruff check experiments/oidc_context_lab
+          ruff format --check experiments/oidc_context_lab
+
+      - name: Start isolated Keycloak test issuer
+        run: |
+          set -euo pipefail
+          docker run --detach \
+            --name mcp-oidc-keycloak \
+            --publish 127.0.0.1:8080:8080 \
+            --env KC_BOOTSTRAP_ADMIN_USERNAME=ci-admin \
+            --env KC_BOOTSTRAP_ADMIN_PASSWORD=ci-admin-only-ephemeral \
+            --volume "$GITHUB_WORKSPACE/experiments/oidc_context_lab/realm:/opt/keycloak/data/import:ro" \
+            "$KEYCLOAK_IMAGE" \
+            start-dev --import-realm
+
+      - name: Wait for the pinned realm discovery document
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import time
+          from urllib.request import urlopen
+
+          issuer = os.environ["MCP_OIDC_ISSUER"]
+          url = issuer + "/.well-known/openid-configuration"
+          last_error = None
+          for attempt in range(120):
+              try:
+                  with urlopen(url, timeout=2) as response:
+                      metadata = json.load(response)
+                  if metadata.get("issuer") == issuer and isinstance(metadata.get("jwks_uri"), str):
+                      print(f"OIDC discovery ready after {attempt + 1} checks")
+                      break
+                  last_error = "discovery document did not match configured issuer"
+              except Exception as exc:
+                  last_error = type(exc).__name__
+              time.sleep(2)
+          else:
+              raise SystemExit(f"Keycloak did not become ready: {last_error}")
+          PY
+
+      - name: Run real OIDC and context-transition tests
+        run: |
+          pytest -q -vv \
+            experiments/oidc_context_lab/test_real_oidc_epoch_transition.py \
+            --junitxml="${{ runner.temp }}/real-oidc-context-tests.xml"
+
+      - name: Emit source-hashed OIDC evidence manifest
+        run: python experiments/oidc_context_lab/emit_evidence.py
+
+      - name: Upload OIDC evidence and test report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: real-oidc-context-evidence-${{ github.sha }}
+          path: |
+            ${{ github.workspace }}/.oidc-evidence/real-oidc-context-evidence.json
+            ${{ runner.temp }}/real-oidc-context-tests.xml
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Preserve issuer diagnostics and clean up container
+        if: always()
+        run: |
+          docker logs --tail 150 mcp-oidc-keycloak || true
+          docker rm --force mcp-oidc-keycloak || true

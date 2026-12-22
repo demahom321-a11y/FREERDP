@@ -1,0 +1,155 @@
+{
+  "realm": "mcp-assurance",
+  "enabled": true,
+  "displayName": "MCP Context Assurance Test Realm",
+  "sslRequired": "none",
+  "accessTokenLifespan": 300,
+  "clients": [
+    {
+      "clientId": "mcp-test-client",
+      "name": "MCP context assurance integration test",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "secret": "mcp-test-client-secret-only-for-ephemeral-ci",
+      "publicClient": false,
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "mcp-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "mcp-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "tenant-context",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "tenant",
+            "claim.name": "tenant",
+            "jsonType.label": "String",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "false"
+          }
+        },
+        {
+          "name": "policy-epoch-context",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "policy_epoch",
+            "claim.name": "policy_epoch",
+            "jsonType.label": "String",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "wrong-audience-client",
+      "name": "Negative audience fixture",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "secret": "wrong-audience-secret-only-for-ephemeral-ci",
+      "publicClient": false,
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "tenant-context",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "tenant",
+            "claim.name": "tenant",
+            "jsonType.label": "String",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "false"
+          }
+        },
+        {
+          "name": "policy-epoch-context",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "policy_epoch",
+            "claim.name": "policy_epoch",
+            "jsonType.label": "String",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "roles": {
+    "realm": [
+      { "name": "mcp-reader", "description": "Synthetic read permission for integration tests" },
+      { "name": "mcp-writer", "description": "Synthetic write permission for integration tests" },
+      { "name": "mcp-admin", "description": "Synthetic administrative permission for integration tests" }
+    ]
+  },
+  "users": [
+    {
+      "username": "alice",
+      "enabled": true,
+      "firstName": "Alice",
+      "lastName": "Test",
+      "email": "alice@mcp-assurance.example.test",
+      "emailVerified": true,
+      "requiredActions": [],
+      "attributes": {
+        "tenant": ["tenant-a"],
+        "policy_epoch": ["7"]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Alice-test-password-2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["mcp-reader", "mcp-writer"]
+    },
+    {
+      "username": "bob",
+      "enabled": true,
+      "firstName": "Bob",
+      "lastName": "Test",
+      "email": "bob@mcp-assurance.example.test",
+      "emailVerified": true,
+      "requiredActions": [],
+      "attributes": {
+        "tenant": ["tenant-b"],
+        "policy_epoch": ["9"]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Bob-test-password-2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["mcp-reader", "mcp-admin"]
+    }
+  ]
+}
