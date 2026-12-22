@@ -6,17 +6,16 @@ import pytest
 
 pytest.importorskip("mcp.client.caching")
 
+from experiments.false_public_lab.oracle import evaluate_public_variance  # noqa: E402
+from experiments.false_public_lab.python_sdk_adapter import (  # noqa: E402
+    observe_python_sdk_result,
+)
 from mcp.client.caching import (  # noqa: E402
     CacheConfig,
     ClientResponseCache,
     InMemoryResponseCacheStore,
 )
 from mcp_types import ListToolsResult, ToolListChangedNotification  # noqa: E402
-
-from experiments.false_public_lab.oracle import evaluate_public_variance  # noqa: E402
-from experiments.false_public_lab.python_sdk_adapter import (  # noqa: E402
-    observe_python_sdk_result,
-)
 
 KEY = b"pinned-python-sdk-adapter-test-key-32-bytes-minimum"
 PROTOCOL_REVISION = "2026-07-28"
