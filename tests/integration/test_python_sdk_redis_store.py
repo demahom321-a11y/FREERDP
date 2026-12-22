@@ -328,6 +328,7 @@ async def test_notification_on_one_client_does_not_fence_another_clients_infligh
         await writer_store.clear()
         await _close(writer_client, invalidator_client)
 
+
 class _Phase0TokenVerifier:
     """Test verifier that supplies a verified subject to the SDK's real bearer middleware."""
 
