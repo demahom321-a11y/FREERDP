@@ -22,11 +22,11 @@ The following public reports describe stale MCP tool-catalog behavior in three d
 
 | Team | Channel used | State as of 2026-12-22 | What is still needed |
 |---|---|---|---|
-| Mistral Vibe | Email to support@mistral.ai, linking issue #1240 | Sent. Support auto-acknowledgment said the note would be forwarded to the team. This is not a human engineering response. | A maintainer response confirming intended stdio and remote-HTTP behavior, or a pointer to the owned regression test. |
+| Mistral Vibe | Email to support@mistral.ai, linking issue #1240 | Sent. Mistral's AI support assistant said it would forward the note for review. No human maintainer response is recorded. | A maintainer response confirming intended stdio and remote-HTTP behavior, or a pointer to the owned regression test. |
 | OpenAI Codex | Public comment on issue #33266 | Published from the project GitHub identity. No maintainer response recorded yet. | Maintainer guidance on notification-driven refresh, deferred index publication, and stateless HTTP boundaries. |
-| Anthropic MCP connectors | Email to support@anthropic.com, linking issue #1182 | Sent. No human engineering response recorded yet. | Maintainer guidance on the model-facing inventory, subscriptions/listen, ttlMs, conversation, and session boundaries. |
+| Anthropic MCP connectors | Email to support@anthropic.com, linking issue #1182 | Sent. Anthropic's AI support assistant explicitly said it could not route feedback to engineering. It supplied public Claude Code documentation, but did not confirm semantics for claude.ai remote custom connectors. No human engineering response is recorded. | A maintainer response for claude.ai/Desktop remote connectors, especially model-facing inventory refresh and session boundaries. |
 
-The support contact channels are used only to request routing to the relevant engineering maintainers. No customer information, credentials, or live-system access was requested. A sent message or automated acknowledgment does not count as external validation.
+The support contact channels were used only to request routing to the relevant engineering maintainers. No customer information, credentials, or live-system access was requested. Automated support responses do not count as maintainer validation. Anthropic's response documents Claude Code behavior only: interactive sessions refetch after list_changed; non-interactive mode and the Agent SDK refresh the tool list; the notification stream is reopened after closure; and deferred tool search retains the conversation's initial tool inventory. The same response explicitly does not establish behavior for claude.ai remote custom connectors or ttlMs.
 
 ## 3. False-public hypothesis and PoC status
 
@@ -46,7 +46,7 @@ A local-only PoC is included in this branch:
 - A deterministic simulator demonstrates why a wrongly public-labelled tenant-specific result can cross a shared-cache key, while a private partition prevents that cross-tenant hit.
 - Pagination-chain identity is bound to the server, method, parameters, principal, and comparison window to avoid merging unrelated chains.
 
-**PoC validation:** 15 focused tests pass locally. The CI run is in progress / must be checked on the current PR head before acceptance.
+**PoC validation:** 15 focused oracle tests passed locally. A new integration probe now adapts actual Python SDK cacheable results and drives the SDK's real ClientResponseCache with two principal partitions. The probe pins the published Python SDK release to 2.4.0, whose response-cache source exposes CacheConfig, ResponseCacheStore, and ClientResponseCache. Its latest CI execution must pass on the final PR head before this adapter is accepted.
 
 **Evidence boundary:** all false-public tenants and response contents in the PoC are synthetic. No real MCP server has yet been shown to emit a user-specific response with cacheScope=public, and no production gateway has been shown to serve one principal's cached response to another. The PoC demonstrates the test mechanism and the cache-key failure mode, not a vulnerability in a named product.
 
@@ -54,8 +54,9 @@ A local-only PoC is included in this branch:
 
 - PR #7 contains a source-pinned experiment against the TypeScript SDK response-cache coordinator and an in-memory store. It is coordinator-level evidence, not a full Streamable HTTP or application-authorization reproduction.
 - PR #21 exercises a pinned Python MCP client through a narrow Conformance tools_call scenario. Its 2/2 checks do not prove a cache adapter or the full Conformance surface.
-- PR #22 adds the false-public oracle and a synthetic shared-cache simulator. It is stacked on PR #7 and remains a draft.
-- No production-like adapter has yet connected trusted authorization-context identity, a real SDK ResponseCacheStore, the cache oracle, and a real gateway end to end.
+- PR #22 adds the false-public oracle, a synthetic shared-cache simulator, and an adapter from real Python SDK Pydantic results into redacted observations.
+- PR #22's new integration tests exercise the official Python SDK ClientResponseCache and InMemoryResponseCacheStore, including explicit public sharing, default partition isolation, private isolation, TTL zero, and notification invalidation of an in-flight write. This is a real SDK coordinator test, but not a production Redis/gateway adapter.
+- No production-like adapter has yet connected trusted authorization-context identity, a persistent/shared deployment store, the cache oracle, and a real gateway end to end.
 
 ## 5. Competitive scope check
 
@@ -84,7 +85,7 @@ These checks should consume traces or SDK/gateway adapters from the existing eco
 | Contact three teams operating MCP clients, SDKs, or gateways | Outreach initiated to three teams: Mistral, OpenAI, Anthropic. | At least one substantive maintainer response or independent technical review from each target; sent mail alone is not enough. |
 | Document at least two independent use cases | Three public issue threads from different products, with multiple reporters in some threads. | Confirm two cases directly with the reporters or maintainers and record exact versions, transports, and reproduction evidence. |
 | Reproduce stale-cache write and false-public behavior | Stale-write coordinator experiment exists in PR #7. False-public oracle and shared-cache simulator exist in PR #22. | Extend to a real SDK store/gateway fixture; retain controls and source-pinned artifacts. False-public remains synthetic until then. |
-| Try an adapter on a real application or controlled fork | TypeScript coordinator probe exists; Python Conformance client harness exists. | A cache-boundary adapter must trace real get/set/partition/invalidation behavior from SDK or gateway source through the oracle. |
+| Try an adapter on a real application or controlled fork | PR #22 now exercises the pinned official Python SDK cache coordinator and its ResponseCacheStore contract in integration tests. | Validate that test on the current CI head, then add a persistent-store or gateway-backed adapter and obtain external maintainer review. |
 | Compare Conformance, MCPJam, and RugSnare | Initial feature-boundary comparison recorded above. | Pin exact versions and run a controlled comparison with raw outputs; document which checks are native, custom, or unsupported. |
 
 **Decision:** Phase 0 remains open. The evidence supports continued engineering validation, but it does not yet justify a public 1.0 claim, a production-security claim, or a claim that false-public leakage has been observed in a real deployment.
