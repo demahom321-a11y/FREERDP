@@ -34,7 +34,15 @@ connected to the same Redis service and exercises the real SDK
   `share_public=False`;
 - `tools/list_changed` prevents an in-flight stale write from being stored;
 - Redis TTL is set server-side, malformed serialized entries become misses,
-  and `clear()` only deletes keys in the adapter's namespace.
+  and `clear()` only deletes keys in the adapter's namespace;
+- namespace prefixes containing Redis glob metacharacters are rejected, so
+  `clear()` cannot broaden its SCAN pattern through a caller-controlled prefix;
+- entries with `expires_at=None` are deleted instead of being persisted
+  indefinitely even though the SDK will never consider them fresh.
+
+The current Redis test module contains 14 collected cases (11 test functions,
+including a four-value parametrized namespace-prefix test). The latest
+Redis-backed CI job passed after these boundary tests were added.
 
 Run locally after starting Redis and installing the pinned test dependencies:
 
