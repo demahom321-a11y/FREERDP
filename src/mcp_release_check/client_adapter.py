@@ -107,7 +107,9 @@ class ContextFencedMCPClient:
             raise RuntimeError("Install the mcp-adapter extra first.") from exc
         if actual not in SUPPORTED_SDK_VERSIONS:
             supported = ", ".join(sorted(SUPPORTED_SDK_VERSIONS))
-            raise RuntimeError(f"Requires a reviewed mcp SDK version ({supported}); found {actual}.")
+            raise RuntimeError(
+                f"Requires a reviewed mcp SDK version ({supported}); found {actual}."
+            )
         if getattr(client, "_entered", False):
             raise ValueError("Wrap the official Client before entering it.")
         if not hasattr(client, "middleware") or not hasattr(client, "cache"):
