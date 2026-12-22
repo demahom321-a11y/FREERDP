@@ -66,6 +66,9 @@ jobs:
           cp experiments/context-lifecycle-lab/tasks-sqlite-worker-assurance.external.test.ts \
             vendor/typescript-sdk/packages/server/test/ext/tasks/sqliteTaskStoreWorkerAssurance.external.test.ts
 
+      - name: Prepare evidence output directory
+        run: mkdir -p .sqlite-task-evidence
+
       - name: Run TaskStore restart and independent-worker probes against the official SDK type contract
         working-directory: vendor/typescript-sdk
         run: |
