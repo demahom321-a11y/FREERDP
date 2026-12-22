@@ -16,6 +16,11 @@ from mcp_release_check.recipient_mailbox import InvocationEpochMailbox, Recipien
 from mcp_release_check.sqlite_fence import ActiveDeliveryGateError, SQLiteContextEpochFence
 
 
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
+
+
 def binding(auth: str = "a") -> ContextBinding:
     return ContextBinding(
         authorization_context_fingerprint=auth * 64,
