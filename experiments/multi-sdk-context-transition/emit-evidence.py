@@ -19,9 +19,7 @@ CLIENTS = ("python", "typescript", "rust")
 
 
 def git_head(path: Path) -> str:
-    return subprocess.check_output(
-        ["git", "-C", str(path), "rev-parse", "HEAD"], text=True
-    ).strip()
+    return subprocess.check_output(["git", "-C", str(path), "rev-parse", "HEAD"], text=True).strip()
 
 
 def sha256_file(path: Path) -> str:
@@ -73,9 +71,7 @@ def main() -> None:
     typescript_package = json.loads(
         (typescript_root / "packages/client/package.json").read_text(encoding="utf-8")
     )
-    rust_workspace = tomllib.loads(
-        (rust_root / "Cargo.toml").read_text(encoding="utf-8")
-    )
+    rust_workspace = tomllib.loads((rust_root / "Cargo.toml").read_text(encoding="utf-8"))
     rust_version = rust_workspace["workspace"]["package"]["version"]
 
     runs: dict[str, dict[str, Any]] = {}
@@ -175,12 +171,17 @@ def main() -> None:
         json.dumps(manifest, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
-    print(json.dumps({
-        "status": manifest["status"],
-        "test_case_count": manifest["test_case_count"],
-        "sdk_pins": manifest["sdk_pins"],
-        "output": str(args.output),
-    }, sort_keys=True))
+    print(
+        json.dumps(
+            {
+                "status": manifest["status"],
+                "test_case_count": manifest["test_case_count"],
+                "sdk_pins": manifest["sdk_pins"],
+                "output": str(args.output),
+            },
+            sort_keys=True,
+        )
+    )
 
 
 if __name__ == "__main__":
