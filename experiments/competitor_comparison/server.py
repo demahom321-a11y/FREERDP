@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import uvicorn
 from typing import Any
 
 from mcp.server import Server, ServerRequestContext
@@ -34,8 +35,6 @@ from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Mount, Route
-
-import uvicorn
 
 _PROTOCOL_REVISION = "2026-07-28"
 _SECOND_PAGE_CURSOR = "phase0-comparison-page-2"
