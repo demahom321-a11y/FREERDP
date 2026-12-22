@@ -41,7 +41,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: modelcontextprotocol/python-sdk
-          ref: 8472c8a24364fe3015cae5948de5f58904edd708
+          ref: v2.4.1
           path: vendor/python-sdk
           persist-credentials: false
 
@@ -69,6 +69,13 @@ jobs:
           python -m pip install -e ".[dev,mcp-adapter]"
           python -m pip install ./vendor/python-sdk/src/mcp-types
           python -m pip install --no-deps ./vendor/python-sdk
+
+      - name: Verify the exact Python SDK source commit
+        run: |
+          set -euo pipefail
+          actual_commit="$(git -C vendor/python-sdk rev-parse HEAD)"
+          echo "Python SDK source: $actual_commit"
+          test "$actual_commit" = "$MCPRC_PYTHON_SDK_COMMIT"
 
       - name: Verify the exact Python SDK and type-package versions
         run: |
