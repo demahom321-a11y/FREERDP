@@ -26,8 +26,8 @@ jobs:
     timeout-minutes: 30
     env:
       MCPRC_SDK_COMMIT: fae78de4b96fac9a5999e8dbbaf089750e60461f
-      MCPRC_SDK_ROOT: \${{ github.workspace }}/vendor/typescript-sdk
-      MCPRC_SQLITE_TASK_EVIDENCE_OUT: \${{ github.workspace }}/.sqlite-task-evidence/task-store-worker-evidence.json
+      MCPRC_SDK_ROOT: ${{ github.workspace }}/vendor/typescript-sdk
+      MCPRC_SQLITE_TASK_EVIDENCE_OUT: ${{ github.workspace }}/.sqlite-task-evidence/task-store-worker-evidence.json
 
     steps:
       - name: Check out MCP Release Check
@@ -99,7 +99,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mcp-sqlite-task-worker-assurance-\${{ github.sha }}
-          path: \${{ github.workspace }}/.sqlite-task-evidence/
+          name: mcp-sqlite-task-worker-assurance-${{ github.sha }}
+          path: ${{ github.workspace }}/.sqlite-task-evidence/
           if-no-files-found: warn
           retention-days: 30
