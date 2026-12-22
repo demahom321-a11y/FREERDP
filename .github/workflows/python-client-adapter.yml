@@ -10,9 +10,11 @@ on:
       - "src/mcp_release_check/context_fence.py"
       - "src/mcp_release_check/sqlite_fence.py"
       - "src/mcp_release_check/delivery.py"
+      - "src/mcp_release_check/recipient_mailbox.py"
       - "tests/test_delivery.py"
       - "docs/sqlite-context-fence.md"
       - "adapter-tests/test_client_adapter.py"
+      - "adapter-tests/test_recipient_mailbox.py"
       - "tests/test_fingerprints.py"
       - "tests/test_context_fence.py"
       - "tests/test_sqlite_fence.py"
@@ -64,7 +66,7 @@ jobs:
           from importlib.metadata import version
 
           actual = version("mcp")
-          expected = "2.4.0"
+          expected = "2.4.1"
           print(f"mcp SDK: {actual}")
           if actual != expected:
               raise SystemExit(f"Expected mcp=={expected}, got {actual}")
@@ -84,6 +86,7 @@ jobs:
           tests/test_delivery.py
           tests/test_fingerprints.py
           adapter-tests/test_client_adapter.py
+          adapter-tests/test_recipient_mailbox.py
           --junitxml="${{ runner.temp }}/python-client-adapter-tests.xml"
 
       - name: Upload adapter test report
