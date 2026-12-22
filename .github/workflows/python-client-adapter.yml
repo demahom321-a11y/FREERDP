@@ -44,13 +44,22 @@ permissions:
 
 jobs:
   python-client-adapter:
-    name: Python 3.12 with official MCP SDK 2.4.1
+    name: Python 3.12 against official MCP SDK tag 2.4.1
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
+
+      - name: Check out official MCP Python SDK 2.4.1 source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: modelcontextprotocol/python-sdk
+          ref: 8472c8a24364fe3015cae5948de5f58904edd708
+          path: vendor/python-sdk
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Set up Python
@@ -62,16 +71,26 @@ jobs:
       - name: Install package, development tools and pinned SDK adapter extra
         run: python -m pip install -e ".[dev,mcp-adapter]"
 
-      - name: Verify the exact MCP SDK version
+      - name: Install official SDK 2.4.1 source tag and matching type package
+        run: |
+          python -m pip install ./vendor/python-sdk/src/mcp-types
+          python -m pip install --no-deps ./vendor/python-sdk
+
+      - name: Verify the exact MCP SDK and type-package versions
         run: |
           python - <<'PY'
           from importlib.metadata import version
 
           actual = version("mcp")
+          actual_types = version("mcp-types")
           expected = "2.4.1"
           print(f"mcp SDK: {actual}")
-          if actual != expected:
-              raise SystemExit(f"Expected mcp=={expected}, got {actual}")
+          print(f"mcp-types: {actual_types}")
+          if actual != expected or actual_types != expected:
+              raise SystemExit(
+                  f"Expected mcp=={expected} and mcp-types=={expected}; "
+                  f"got mcp=={actual} and mcp-types=={actual_types}"
+              )
           PY
 
       - name: Ruff lint
