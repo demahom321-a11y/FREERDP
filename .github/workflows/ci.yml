@@ -113,8 +113,6 @@ jobs:
           --health-retries 10
     env:
       MCPRC_REDIS_URL: redis://localhost:6379/15
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
     steps:
       - name: Check out MCP Release Check
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -130,14 +128,20 @@ jobs:
       - name: Install project and development tools
         run: python -m pip install -e ".[dev]"
 
-      - name: Install pinned official MCP Python SDK
-        run: python -m pip install "mcp==2.4.0"
+      - name: Install pinned official MCP Python SDK and Redis client
+        run: python -m pip install "mcp==2.4.0" "redis==5.2.1"
 
-      - name: Lint the adapter and integration tests
-        run: ruff check experiments/false_public_lab tests/integration/test_python_sdk_cache_adapter.py
+      - name: Lint the cache adapters and integration tests
+        run: >-
+          ruff check experiments/false_public_lab
+          tests/integration/test_python_sdk_cache_adapter.py
+          tests/integration/test_python_sdk_redis_store.py
 
-      - name: Exercise the official SDK cache coordinator and store
+      - name: Exercise the official SDK cache coordinator and in-memory store
         run: pytest -q tests/integration/test_python_sdk_cache_adapter.py
+
+      - name: Exercise the official SDK with a real Redis-backed ResponseCacheStore
+        run: pytest -q tests/integration/test_python_sdk_redis_store.py
 
   context-transition-assurance:
     name: Context transition assurance (pinned TypeScript SDK)
