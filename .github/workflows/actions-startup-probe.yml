@@ -1,0 +1,20 @@
+name: Actions startup probe
+
+on:
+  push:
+    branches:
+      - feat/phase0-competitor-comparison
+
+permissions:
+  contents: read
+
+jobs:
+  startup-probe:
+    name: Minimal hosted-runner allocation probe
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm workflow job allocation
+        run: |
+          set -euo pipefail
+          echo "GitHub Actions allocated a hosted job."
+          python --version
