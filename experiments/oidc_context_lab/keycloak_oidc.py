@@ -23,6 +23,10 @@ from jwt import PyJWKClient
 from jwt.exceptions import PyJWKClientConnectionError, PyJWKClientError, PyJWTError
 from starlette.responses import JSONResponse
 
+from mcp_release_check.context_equivalence import (
+    AuthorizationContext,
+    ContextEquivalenceOracle,
+)
 from mcp_release_check.context_fence import ContextBinding
 from mcp_release_check.fingerprints import context_fingerprint
 from mcp_release_check.sqlite_fence import ActiveDeliveryGateError, SQLiteContextEpochFence
@@ -62,19 +66,20 @@ class VerifiedOIDCContext:
         server_identity: str,
         tool_catalog: Mapping[str, Any],
     ) -> ContextBinding:
-        authorization_context = {
-            "issuer": self.issuer,
-            "subject": self.subject,
-            "oauth_client_id": self.client_id,
-            "audiences": list(self.audiences),
-            "tenant": self.tenant,
-            "effective_scopes": list(self.scopes),
-            "realm_roles": list(self.realm_roles),
-            "policy_epoch": self.policy_epoch,
-        }
+        authorization_context = AuthorizationContext(
+            issuer=self.issuer,
+            subject=self.subject,
+            oauth_client_id=self.client_id,
+            audiences=self.audiences,
+            tenant=self.tenant,
+            effective_scopes=self.scopes,
+            roles=self.realm_roles,
+            policy_revision=self.policy_epoch,
+        )
         return ContextBinding(
-            authorization_context_fingerprint=context_fingerprint(
-                hmac_key, "authorization_context", authorization_context
+            authorization_context_fingerprint=ContextEquivalenceOracle().fingerprint(
+                authorization_context,
+                secret=hmac_key,
             ),
             server_identity_fingerprint=context_fingerprint(
                 hmac_key, "server_identity", server_identity
