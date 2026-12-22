@@ -10,14 +10,14 @@ from pathlib import Path
 from uuid import uuid4
 
 import httpx2
-from mcp import Client
-from mcp.client.caching import CacheConfig
-from mcp.client.streamable_http import streamable_http_client
-from redis.asyncio import Redis
 
 from experiments.false_public_lab.oracle import evaluate_public_variance
 from experiments.false_public_lab.python_sdk_adapter import observe_python_sdk_result
 from experiments.false_public_lab.redis_store import RedisResponseCacheStore
+from mcp import Client
+from mcp.client.caching import CacheConfig
+from mcp.client.streamable_http import streamable_http_client
+from redis.asyncio import Redis
 
 _PROTOCOL_REVISION = "2026-07-28"
 
@@ -105,7 +105,9 @@ async def _capture() -> dict[str, object]:
                     tenant_a_result.cache_scope != "public"
                     or tenant_b_direct_result.cache_scope != "public"
                 ):
-                    raise RuntimeError("The fixture did not preserve the intended public classification.")
+                    raise RuntimeError(
+                        "The fixture did not preserve the intended public classification."
+                    )
 
                 key = secrets.token_bytes(32)
                 comparison_round = str(uuid4())
