@@ -97,6 +97,12 @@ class RedisResponseCacheStore:
                 raise ValueError("invalid cache expiry")
             if value.cache_scope not in ("public", "private"):
                 raise ValueError("invalid result cache scope")
+            # A public-arm entry is shareable across authorization partitions.
+            # Never trust stored scope metadata to promote a private result.
+            # Private entries may still wrap a public hint when an older protocol
+            # era deliberately forces all results into the private arm.
+            if scope == "public" and value.cache_scope != "public":
+                raise ValueError("public cache entry contains a non-public result")
             return CacheEntry(
                 value=value,
                 scope=scope,
@@ -114,6 +120,11 @@ class RedisResponseCacheStore:
             raise TypeError("entry value type does not match the MCP cacheable method")
         if entry.scope not in ("public", "private"):
             raise ValueError("entry scope must be public or private")
+        # A legacy protocol may intentionally put a public-hinted result in
+        # the private arm; the reverse is never safe because public entries
+        # can be shared across authorization partitions.
+        if entry.scope == "public" and entry.value.cache_scope != "public":
+            raise ValueError("public cache entry requires a public-scoped result")
         if entry.expires_at is not None and (
             isinstance(entry.expires_at, bool)
             or not isinstance(entry.expires_at, (int, float))
