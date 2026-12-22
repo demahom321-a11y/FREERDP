@@ -306,6 +306,56 @@ async def test_real_oidc_identity_drives_a_to_b_to_a_epoch_fencing(
 
 
 @pytest.mark.anyio
+async def test_context_switch_waits_for_an_active_dispatch_gate(
+    tmp_path,
+    verifier: KeycloakAccessTokenVerifier,
+    oidc_tokens: dict[str, str],
+    verified_contexts: dict[str, VerifiedOIDCContext],
+) -> None:
+    context_a = verified_contexts["alice"]
+    context_b = verified_contexts["bob"]
+    policies = PolicyEpochRegistry()
+    seed_policy_registry(policies, context_a, context_b)
+    fence = SQLiteContextEpochFence(
+        tmp_path / "keycloak-active-dispatch.sqlite3",
+        verifier.context_binding(context_a),
+        fence_key="conversation:keycloak-active-dispatch",
+    )
+    app = build_app(verifier, fence, policies)
+    async with httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(app=app),
+        base_url="http://test",
+    ) as client:
+        response_a = await request_context(client, oidc_tokens["alice"])
+        assert response_a.status_code == 200
+
+        lease = fence.begin_operation("active-oidc-dispatch")
+        verdict, delivery_id = fence.enqueue_delivery(
+            lease,
+            invocation_id="oidc-active-invocation",
+            payload_ref="secure-result://active-oidc-dispatch",
+        )
+        assert verdict.allowed and delivery_id is not None
+        assert fence.finish_operation(lease)
+        intent = fence.claim_delivery("oidc-active-worker")
+        assert intent is not None
+        assert fence.begin_delivery(intent).allowed
+
+        # A valid B token cannot enter while A's dispatch gate is unresolved.
+        blocked = await request_context(client, oidc_tokens["bob"])
+        assert blocked.status_code == 409
+        assert blocked.json() == {"error": "context_transition_pending"}
+        assert fence.epoch == 1
+
+        assert fence.finish_delivery(intent, outcome="unknown")
+        switched = await request_context(client, oidc_tokens["bob"])
+
+    assert switched.status_code == 200
+    assert switched.json()["tenant"] == "tenant-b"
+    assert switched.json()["fence_epoch"] == 2
+
+
+@pytest.mark.anyio
 async def test_live_policy_epoch_revokes_a_still_valid_bearer_token(
     tmp_path,
     verifier: KeycloakAccessTokenVerifier,
