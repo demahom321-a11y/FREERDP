@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from experiments.competitor_comparison.server import (
+    _is_loopback_host,
     _authenticated_list_resources,
     _authenticated_list_tools,
     _authenticated_read_resource,
@@ -161,3 +162,12 @@ def test_authenticated_fixture_requires_a_verified_subject() -> None:
             )
 
     asyncio.run(exercise())
+
+def test_comparison_fixture_server_only_accepts_loopback_bind_addresses() -> None:
+    assert _is_loopback_host("127.0.0.1") is True
+    assert _is_loopback_host("::1") is True
+    assert _is_loopback_host("0.0.0.0") is False
+    assert _is_loopback_host("::") is False
+    assert _is_loopback_host("localhost") is False
+    assert _is_loopback_host("192.0.2.10") is False
+
