@@ -5,13 +5,13 @@ import time
 from uuid import uuid4
 
 import pytest
-from mcp.client.caching import CacheConfig, CacheEntry, CacheKey, ClientResponseCache
-from mcp_types import ListToolsResult, ToolListChangedNotification
-from redis.asyncio import Redis
 
 from experiments.false_public_lab.oracle import evaluate_public_variance
 from experiments.false_public_lab.python_sdk_adapter import observe_python_sdk_result
 from experiments.false_public_lab.redis_store import RedisResponseCacheStore
+from mcp.client.caching import CacheConfig, CacheEntry, CacheKey, ClientResponseCache
+from mcp_types import ListToolsResult, ToolListChangedNotification
+from redis.asyncio import Redis
 
 pytestmark = pytest.mark.anyio
 
