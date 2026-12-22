@@ -571,6 +571,7 @@ async def test_redis_store_treats_tampered_public_scope_with_private_result_as_a
         await store.clear()
         await client.aclose()
 
+
 @pytest.mark.anyio
 async def test_redis_store_preserves_unhinted_legacy_results_in_private_arm(
     redis_url: str,
