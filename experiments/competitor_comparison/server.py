@@ -12,7 +12,6 @@ import argparse
 import asyncio
 from typing import Any
 
-import uvicorn
 from mcp.server import Server, ServerRequestContext
 from mcp.server.auth.provider import AccessToken
 from mcp.server.auth.settings import AuthSettings
@@ -35,6 +34,8 @@ from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Mount, Route
+
+import uvicorn
 
 _PROTOCOL_REVISION = "2026-07-28"
 _SECOND_PAGE_CURSOR = "phase0-comparison-page-2"
@@ -148,7 +149,9 @@ async def _read_resource(
     params: ReadResourceRequestParams,
 ) -> ReadResourceResult:
     if params.uri != "phase0://resource/example":
-        raise ValueError("The Phase 0 fixture only exposes its synthetic example resource.")
+        raise ValueError(
+            "The Phase 0 fixture only exposes its synthetic example resource."
+        )
     return ReadResourceResult(
         contents=[
             TextResourceContents(
