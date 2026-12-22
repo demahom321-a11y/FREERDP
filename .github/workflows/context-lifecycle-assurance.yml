@@ -1,0 +1,90 @@
+name: MCP Tasks and Events context lifecycle assurance
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - ".github/workflows/context-lifecycle-assurance.yml"
+      - "experiments/context-lifecycle-lab/**"
+  pull_request:
+    paths:
+      - ".github/workflows/context-lifecycle-assurance.yml"
+      - "experiments/context-lifecycle-lab/**"
+
+permissions:
+  contents: read
+
+jobs:
+  tasks-events-lifecycle:
+    name: Pinned TypeScript SDK Tasks and Events lifecycle probes
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MCPRC_SDK_COMMIT: fae78de4b96fac9a5999e8dbbaf089750e60461f
+      MCPRC_SDK_ROOT: ${{ github.workspace }}/vendor/typescript-sdk
+      MCPRC_EVIDENCE_OUT: ${{ github.workspace }}/.context-lifecycle-evidence/context-lifecycle-evidence.json
+
+    steps:
+      - name: Check out MCP Release Check
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out the exact official TypeScript SDK source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: modelcontextprotocol/typescript-sdk
+          ref: fae78de4b96fac9a5999e8dbbaf089750e60461f
+          path: vendor/typescript-sdk
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.22.1"
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned pnpm
+        run: npm install --global pnpm@10.26.1
+
+      - name: Install the pinned upstream SDK workspace
+        working-directory: vendor/typescript-sdk
+        run: pnpm install --frozen-lockfile
+
+      - name: Copy the reviewed lifecycle probes into the SDK test workspace
+        run: |
+          set -euo pipefail
+          mkdir -p vendor/typescript-sdk/packages/server/test/ext/tasks
+          mkdir -p vendor/typescript-sdk/packages/server/test/ext/events
+          cp experiments/context-lifecycle-lab/tasks-context-lifecycle.external.test.ts \
+            vendor/typescript-sdk/packages/server/test/ext/tasks/contextLifecycleAssurance.external.test.ts
+          cp experiments/context-lifecycle-lab/events-context-lifecycle.external.test.ts \
+            vendor/typescript-sdk/packages/server/test/ext/events/contextLifecycleAssurance.external.test.ts
+
+      - name: Run Tasks and Events lifecycle probes against the official SDK
+        working-directory: vendor/typescript-sdk
+        run: |
+          pnpm --filter @modelcontextprotocol/server test -- \
+            test/ext/tasks/contextLifecycleAssurance.external.test.ts \
+            test/ext/events/contextLifecycleAssurance.external.test.ts
+
+      - name: Emit source-pinned evidence manifest
+        run: |
+          python experiments/context-lifecycle-lab/emit-evidence.py \
+            --repo-root "$GITHUB_WORKSPACE" \
+            --sdk-root "$MCPRC_SDK_ROOT" \
+            --output "$MCPRC_EVIDENCE_OUT"
+
+      - name: Upload source-pinned evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mcp-context-lifecycle-evidence-${{ github.sha }}
+          path: ${{ github.workspace }}/.context-lifecycle-evidence/context-lifecycle-evidence.json
+          if-no-files-found: warn
+          retention-days: 30
