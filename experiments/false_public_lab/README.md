@@ -50,6 +50,28 @@ configure Redis authentication, TLS, network isolation, appropriate ACLs,
 retention, and monitoring. Never use a client-supplied principal identifier;
 the SDK partition must originate from verified authentication context.
 
+## Known distributed-invalidation limitation
+
+The Redis integration also characterizes an important limit in the pinned SDK
+2.4.0 coordinator. Its stale-write generation map is held by each
+ClientResponseCache instance, not by the shared ResponseCacheStore. A
+notification received by client B deletes the shared Redis key, but it does not
+advance client A's local generation. If A has a tools/list fetch in flight, A
+can write that pre-notification result after B's delete and repopulate the
+shared public key.
+
+The integration test
+`test_notification_on_one_client_does_not_fence_another_clients_inflight_write`
+records this behavior deliberately. It is not marked as a security finding:
+it demonstrates that per-operation Redis atomicity does not provide
+cross-client generation fencing. A distributed fix needs a protocol that
+carries a generation/version token through capture, invalidation, and
+conditional write (or an equivalent shared coordination mechanism). The
+current ResponseCacheStore get/set/delete contract does not expose that token,
+so this adapter cannot guarantee cross-process stale-write prevention by
+itself.
+
+
 ## Observation model
 
 The harness compares only observations collected in the same bounded comparison round and with the same:
