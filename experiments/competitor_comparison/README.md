@@ -16,11 +16,15 @@ problems.
 The same Python MCP SDK server exposes two endpoints:
 
 - `/conformance/mcp`: unauthenticated, invariant catalog for the
-  MCP Conformance 0.2.0 caching scenario.
+  MCP Conformance 0.2.0 caching scenario. It implements all five cacheable
+  result methods exercised by that scenario: `tools/list`, `prompts/list`,
+  `resources/list`, `resources/templates/list`, and `resources/read`.
 - `/auth/mcp`: requires one of two synthetic bearer tokens. Tenant A and
   tenant B receive different tool catalogs, but both responses deliberately
   carry `cacheScope=public` and the same valid `ttlMs`. Each catalog has two
-  pages with a consistent `cacheScope`.
+  pages with a consistent `cacheScope`. The same five result methods are
+  registered on this endpoint so native cache-hint checks do not fail with
+  unsupported-method responses.
 
 The fixture's `/_phase0/metrics` endpoint counts server-side tool-list calls,
 allowing the custom oracle to distinguish a Redis cache replay from a new
