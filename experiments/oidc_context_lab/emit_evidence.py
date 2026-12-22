@@ -55,7 +55,10 @@ LIMITATIONS = (
         "the SQLite fence and mailbox are same-host test components; no multi-host or "
         "multi-region consistency is established"
     ),
-    "no cross-tenant vulnerability, exploitability, prevalence, or exactly-once delivery is claimed",
+    (
+        "no cross-tenant vulnerability, exploitability, prevalence, or exactly-once delivery "
+        "is claimed"
+    ),
 )
 
 
