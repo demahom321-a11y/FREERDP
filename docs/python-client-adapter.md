@@ -123,8 +123,14 @@ mailbox = InvocationEpochMailbox(
 
 # Register this exact mailbox in a host-owned, invocation-keyed registry.
 # The awaited dispatcher callback:
-def deliver_to_request(invocation_id: str, epoch: int, payload) -> None:
+async def deliver_to_request(invocation_id: str, epoch: int, payload) -> None:
     mailboxes[invocation_id].publish(invocation_id, epoch, payload)
+
+
+# In the dispatch worker, after deliver_next() returns:
+outcome = await dispatcher.deliver_next(worker_id="worker-1")
+if outcome.invocation_id is not None:
+    mailboxes[outcome.invocation_id].settle(outcome.status)
 
 
 # In the matching request handler:
