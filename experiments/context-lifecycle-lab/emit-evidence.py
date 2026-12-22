@@ -28,6 +28,7 @@ UPSTREAM_SOURCES = (
 PROBE_FILES = (
     "experiments/context-lifecycle-lab/tasks-context-lifecycle.external.test.ts",
     "experiments/context-lifecycle-lab/events-context-lifecycle.external.test.ts",
+    "experiments/context-lifecycle-lab/events-sqlite-store.external.test.ts",
 )
 
 COPIED_PROBES = (
@@ -38,6 +39,10 @@ COPIED_PROBES = (
     (
         PROBE_FILES[1],
         "packages/server/test/ext/events/contextLifecycleAssurance.external.test.ts",
+    ),
+    (
+        PROBE_FILES[2],
+        "packages/server/test/ext/events/contextSqliteStoreAssurance.external.test.ts",
     ),
 )
 
@@ -51,15 +56,26 @@ TEST_CASES = (
     "events.policy_epoch_blocks_foreign_unsubscribe",
     "events.live_match_reauthorization_blocks_stale_epoch",
     "events.anonymous_webhook_subscription_is_rejected",
+    "events.sqlite_webhook_store_survives_child_process_read_and_extension_restart",
 )
 
 LIMITATIONS = (
     "synthetic AuthInfo fixtures; no real OAuth/OIDC provider or JWT verifier",
     "host principal callbacks are illustrative test fixtures, not production middleware",
-    "Tasks use the SDK InMemoryTaskStore",
-    "Events use the SDK in-memory webhook store and a recording sender",
-    "no public webhook receiver, outbound network, or live identity service",
-    "no cross-process durable store, multi-host authority, or multi-region test",
+    "Tasks use the SDK InMemoryTaskStore; no durable TaskStore or worker queue is tested",
+    "principal-isolation Events cases use the SDK in-memory webhook store and a recording sender",
+    (
+        "the SQLite webhook fixture tests file persistence, a child-process read, and extension "
+        "replacement, but not concurrent SDK workers in separate processes"
+    ),
+    (
+        "the SQLite fixture stores webhook secrets as plaintext JSON in a private temporary "
+        "directory; it has no production at-rest encryption or key-management policy"
+    ),
+    (
+        "no public webhook receiver, outbound network, live identity service, "
+        "multi-host authority, or multi-region test"
+    ),
     "no claim of an SDK vulnerability, cross-tenant exploit, prevalence, or exactly-once delivery",
 )
 
@@ -168,7 +184,8 @@ def main() -> int:
             "command": (
                 "pnpm --filter @modelcontextprotocol/server test -- "
                 "test/ext/tasks/contextLifecycleAssurance.external.test.ts "
-                "test/ext/events/contextLifecycleAssurance.external.test.ts"
+                "test/ext/events/contextLifecycleAssurance.external.test.ts "
+                "test/ext/events/contextSqliteStoreAssurance.external.test.ts"
             ),
             "exit_status": 0,
             "test_cases": list(TEST_CASES),

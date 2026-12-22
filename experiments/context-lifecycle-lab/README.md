@@ -13,6 +13,7 @@ It is deliberately not a replacement for MCP Conformance, an OAuth implementatio
 - SDK release line: `@modelcontextprotocol/server 2.6.0`
 - Protocol revision: `2026-07-28`
 - Test runner: Vitest inside the checked-out upstream workspace.
+- Runtime: Node.js `24.22.1`; the test-only SQLite adapter uses [`node:sqlite`](https://nodejs.org/download/release/v24.22.1/docs/api/sqlite.html), which Node 24.22.1 marks as a Release Candidate.
 
 The workflow checks out the official source at the exact commit, copies the probes into the upstream server test workspace, installs its frozen dependency graph, and runs them against the real SDK implementations. The probes do not substitute a local reimplementation of the Tasks or Events handlers.
 
@@ -42,6 +43,7 @@ The Events probe exercises the SDK's real poll lease, webhook subscription store
 5. It demonstrates that a later policy epoch cannot use the client protocol to unsubscribe an earlier epoch's subscription, which can remain live until the host revokes or gates it.
 6. It verifies that the event `match` callback can consult a live authorization registry and block delivery to an old-epoch subscription after policy changes.
 7. It verifies that webhook subscription creation without a principal is rejected before any webhook send is attempted.
+8. It persists a webhook subscription in a file-backed SQLite store, reads the committed row from a separate OS process, closes the original store, and delivers through a replacement `EventsExtension` using a newly opened connection.
 
 The test sender is an in-memory recorder. It echoes the SDK's endpoint-verification challenge and records event deliveries; it does not make outbound network requests.
 
@@ -74,10 +76,14 @@ From the repository root, after checking out the exact SDK source commit into `v
     cp experiments/context-lifecycle-lab/events-context-lifecycle.external.test.ts \\
       vendor/typescript-sdk/packages/server/test/ext/events/contextLifecycleAssurance.external.test.ts
 
+    cp experiments/context-lifecycle-lab/events-sqlite-store.external.test.ts \\
+      vendor/typescript-sdk/packages/server/test/ext/events/contextSqliteStoreAssurance.external.test.ts
+
     cd vendor/typescript-sdk
     pnpm --filter @modelcontextprotocol/server test -- \\
       test/ext/tasks/contextLifecycleAssurance.external.test.ts \\
-      test/ext/events/contextLifecycleAssurance.external.test.ts
+      test/ext/events/contextLifecycleAssurance.external.test.ts \\
+      test/ext/events/contextSqliteStoreAssurance.external.test.ts
 
 The CI workflow performs these steps and emits a source-hashed JSON evidence manifest only after the test command succeeds.
 
@@ -92,7 +98,8 @@ The evidence manifest records the exact upstream commit, relevant source-file SH
 - Authentication contexts are synthetic `AuthInfo` objects. No real OAuth authorization server, JWT verifier, OIDC provider, or production host middleware is exercised.
 - The example's `principal` callbacks are test fixtures. The production host is responsible for trustworthy claim validation, tenant derivation, effective-permission derivation, and monotonic policy epochs.
 - Tasks use the SDK's `InMemoryTaskStore`. No durable task database, worker queue, crash recovery, or multi-host execution is tested.
-- Events use the SDK's in-memory webhook store and a recording sender. No public webhook receiver, DNS resolution, TLS, SSRF boundary, retry queue, or multi-replica database is exercised.
+- The principal-isolation probes use the SDK's in-memory webhook store. A separate test-only SQLite adapter covers a committed file-backed subscription, a read from a separate OS process, and delivery by a replacement extension instance. It does not test concurrent SDK workers in separate processes, a production TaskStore, distributed transactions, or multi-host consistency. The fixture stores the SDK webhook secret as ordinary JSON in a private temporary directory; it does not implement encryption at rest, key rotation storage policy, or production backup controls.
+- The webhook sender is a recording test double. No public webhook receiver, DNS resolution, TLS, SSRF boundary, or external retry queue is exercised.
 - Event routing depends on the application's `match` callback. The SDK cannot infer application-specific tenant ownership from arbitrary event payloads.
 - This lane does not prove cross-tenant exposure, production exploitability, prevalence, or exactly-once delivery.
 - Tasks and Events are extension APIs whose stability is distinct from the stable core protocol. Re-pin and review the source before claiming support for a later SDK release.
@@ -100,7 +107,7 @@ The evidence manifest records the exact upstream commit, relevant source-file SH
 ## Next validation gates
 
 1. Run the same principal contract against a local, real OIDC/OAuth provider and production-style host middleware, with test users and tenants.
-2. Add a durable TaskStore and WebhookSubscriptionStore test lane with independent processes.
+2. Add a durable TaskStore and a production-hardened WebhookSubscriptionStore lane with concurrent SDK workers in independent processes; the SQLite probe here is only a same-host persistence/reopen baseline.
 3. Test real task completion, cancellation races, elicitation/input updates, expiry, webhook retries, secret rotation, termination, stale event replay, and recipient-side rejection of an in-flight delivery.
 4. Add an independent maintainer review and compare relevant cases with official MCP conformance coverage.
 5. Only then consider broader claims about real deployment behavior.
