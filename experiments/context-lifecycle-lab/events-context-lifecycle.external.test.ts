@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 
 import type { AuthInfo, ServerContext } from '@modelcontextprotocol/core-internal';
 import { generateWebhookSecret, parseWebhookSecret, verifyWebhookSignature } from '@modelcontextprotocol/core-internal/ext/events';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import * as z from 'zod/v4';
 
 import type { EventsOptions, WebhookSendRequest, WebhookSendOutcome } from '../../../src/ext/events/index';
@@ -35,8 +35,6 @@ const contextA: TrustedContextFixture = {
 };
 
 const CALLBACK = 'https://hooks.example.test/mcp';
-const extensions: EventsExtension[] = [];
-
 function authInfo(context: TrustedContextFixture): AuthInfo {
     return {
         token: 'synthetic-fixture-only-not-a-credential',
@@ -111,12 +109,6 @@ function eventPostsFor(requests: WebhookSendRequest[], subscriptionId: string): 
     return requests.filter(request => request.headers['X-MCP-Subscription-Id'] === subscriptionId && bodyOf(request)['eventId'] !== undefined);
 }
 
-const all: EventsExtension[] = [];
-
-afterEach(() => {
-    for (const events of all.splice(0)) events.close();
-});
-
 describe('EventsExtension context lifecycle assurance', () => {
     it('partitions webhook subscriptions by the full principal and keeps A events out of B subscriptions', async () => {
         const { sender, requests } = recordingSender();
@@ -126,7 +118,6 @@ describe('EventsExtension context lifecycle assurance', () => {
             getPrincipal,
             webhookRetryDelaysMs: []
         });
-        all.push(events);
         const event = events.registerEvent('release.changed', {
             emitOnly: true,
             replay: false,
