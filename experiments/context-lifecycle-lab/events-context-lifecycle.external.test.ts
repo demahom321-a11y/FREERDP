@@ -111,6 +111,53 @@ function eventPostsFor(requests: WebhookSendRequest[], subscriptionId: string): 
 }
 
 describe('EventsExtension context lifecycle assurance', () => {
+    it('isolates poll leases and event reads across distinct authorization principals', async () => {
+        const { sender } = recordingSender();
+        const events = new EventsExtension({
+            webhookTtlMs: 30 * 60_000,
+            webhookSender: sender,
+            getPrincipal
+        });
+        const event = events.registerEvent('release.changed', {
+            emitOnly: true,
+            replay: true,
+            payloadSchema: z.object({ recipientPrincipal: z.string(), version: z.string() }),
+            match: (ctx, input) => input.data.recipientPrincipal === ctx.principal
+        });
+
+        const contextB = { ...contextA, tenant: 'tenant-b', policyEpoch: contextA.policyEpoch + 1 };
+        const clientA = principalClient(events, contextA);
+        const clientB = principalClient(events, contextB);
+
+        const initialA = resultOf(await clientA.rpc('events/poll', { name: 'release.changed', cursor: null })) as {
+            cursor: string | null;
+        };
+        const initialB = resultOf(await clientB.rpc('events/poll', { name: 'release.changed', cursor: null })) as {
+            cursor: string | null;
+        };
+
+        expect(initialA.cursor).toBe(initialB.cursor);
+
+        await event.emit({
+            eventId: 'poll-event-for-a-only',
+            data: {
+                recipientPrincipal: principalForClaims(authInfo(contextA)),
+                version: '2.1.0'
+            }
+        });
+
+        const readA = resultOf(
+            await clientA.rpc('events/poll', { name: 'release.changed', cursor: initialA.cursor })
+        ) as { events: Array<{ eventId: string }> };
+        const readB = resultOf(
+            await clientB.rpc('events/poll', { name: 'release.changed', cursor: initialB.cursor })
+        ) as { events: Array<{ eventId: string }> };
+
+        expect(readA.events.map(item => item.eventId)).toEqual(['poll-event-for-a-only']);
+        expect(readB.events).toHaveLength(0);
+    });
+
+
     it('partitions webhook subscriptions by the full principal and keeps A events out of B subscriptions', async () => {
         const { sender, requests } = recordingSender();
         const events = new EventsExtension({
