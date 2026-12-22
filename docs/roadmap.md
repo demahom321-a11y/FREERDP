@@ -42,6 +42,7 @@ This lane is experimental and does not change the existing snapshot comparator's
 - [x] Add a deterministic Context Equivalence Oracle that distinguishes credential rotation from changes to tenant, audience, effective permissions, roles, and policy revision; validate it against verified OIDC claims.
 - [x] Add a bounded Boundary Trace model linking authorization context, catalog/schema, request metadata, cache/gateway decision, server authorization, and recipient outcome without retaining raw credentials or claims.
 - [ ] Run context-transition scenarios against real Python, TypeScript, and Rust SDK clients, with the same server fixture and context transition script.
+- [x] Add an experimental SQLite TaskStore adapter against the pinned official TypeScript SDK interface, with independent worker-process restart, principal-isolation, input-update race, and TTL probes; this establishes same-host persistence only, not a production worker scheduler or multi-host guarantees.
 
 The pinned TypeScript SDK coordinator probe runs as a CI job alongside the Python matrix and Inspector end-to-end checks. The Python adapter lane separately validates the 2.4.1 upstream source tag; PyPI distribution pinning remains gated on publication of that version.
 
