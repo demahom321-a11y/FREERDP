@@ -212,7 +212,9 @@ def evaluate_public_variance(observations: list[CacheObservation]) -> dict[str, 
             "limitations": ["No observations were supplied."],
         }
 
-    grouped: dict[tuple[str, str, str, str, str, str | None], list[CacheObservation]] = defaultdict(list)
+    grouped: dict[
+        tuple[str, str, str, str, str, str | None], list[CacheObservation]
+    ] = defaultdict(list)
     for observation in observations:
         if not isinstance(observation, CacheObservation):
             raise TypeError("observations must contain CacheObservation values")
