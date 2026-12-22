@@ -51,8 +51,11 @@ class RedisResponseCacheStore:
     def __init__(self, client: Any, *, prefix: str = "mcp-cache-boundary:v1") -> None:
         if not isinstance(prefix, str) or not prefix.strip():
             raise ValueError("prefix must be a non-empty string")
+        normalized_prefix = prefix.rstrip(":")
+        if not normalized_prefix:
+            raise ValueError("prefix must contain a non-colon character")
         self._client = client
-        self._prefix = prefix.rstrip(":")
+        self._prefix = normalized_prefix
 
     def _key(self, key: CacheKey) -> str:
         identity = json.dumps(
@@ -71,6 +74,8 @@ class RedisResponseCacheStore:
 
         try:
             payload = json.loads(raw)
+            if not isinstance(payload, dict):
+                raise ValueError("cached Redis entry must be an object")
             if payload.get("schema_version") != _SCHEMA_VERSION:
                 raise ValueError("unsupported Redis cache entry schema")
             model = _RESULT_MODELS.get(key.method)
