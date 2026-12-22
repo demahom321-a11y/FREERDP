@@ -101,7 +101,13 @@ def _origin(url: str) -> tuple[str, str, int | None]:
 
 
 def _fetch_json(url: str, *, timeout: float = 5.0) -> dict[str, Any]:
-    request = Request(url, headers={"Accept": "application/json", "User-Agent": "mcp-release-check-oidc-lab/0.1"})
+    request = Request(
+        url,
+        headers={
+            "Accept": "application/json",
+            "User-Agent": "mcp-release-check-oidc-lab/0.1",
+        },
+    )
     try:
         with urlopen(request, timeout=timeout) as response:
             if response.status != HTTPStatus.OK:
