@@ -198,3 +198,15 @@ async def test_mailbox_rejects_epoch_mismatch_even_when_binding_is_unchanged(tmp
     assert "recipient_epoch_mismatch" in caught.value.verdict.stale_reasons
     fence.finish_delivery(intent, outcome="unknown")
     mailbox.settle("unknown")
+
+@pytest.mark.anyio
+async def test_busy_dispatch_does_not_release_or_strand_the_request(tmp_path):
+    fence = SQLiteContextEpochFence(tmp_path / "busy-recipient.sqlite3", binding())
+    mailbox = InvocationEpochMailbox(fence, invocation_id="invoke-busy", epoch=1)
+
+    mailbox.settle("busy")
+
+    with pytest.raises(RecipientDeliveryNotSent) as caught:
+        await mailbox.receive()
+
+    assert caught.value.settlement == "busy"
