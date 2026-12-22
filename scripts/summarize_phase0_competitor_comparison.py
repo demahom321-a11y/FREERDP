@@ -6,7 +6,7 @@ import argparse
 import hashlib
 import json
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -94,7 +94,7 @@ def build_manifest(root: Path) -> dict[str, object]:
 
     return {
         "schema_version": 1,
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(UTC).isoformat(),
         "git_sha": os.environ.get("GITHUB_SHA"),
         "protocol_revision": "2026-07-28",
         "pinned_tools": {
@@ -143,12 +143,32 @@ def build_manifest(root: Path) -> dict[str, object]:
             "invalid_bearer_http_status": oracle["invalid_bearer_http_status"],
         },
         "interpretation": [
-            "The tools are exercised through their own pinned CLI entrypoints; the run does not pretend their checks are interchangeable.",
-            "Conformance uses the fixture's unauthenticated invariant endpoint because the selected caching scenario has no bearer-token option.",
-            "MCPJam validates native cache hints and page-scope consistency independently for each authenticated principal; it does not compare the two principals through a shared persistent store.",
-            "RugSnare reports the change in tool definitions between the tenant-A baseline and tenant-B live catalog; this is contract drift, not a native public-cache-variance verdict.",
-            "The Cache Boundary Lab oracle separately compares verified fixture principals and proves a cross-principal replay through Redis.",
-            "All identities, responses, and credentials are synthetic. This does not establish a production data leak or a vulnerability in any competitor.",
+            (
+                "The tools are exercised through their own pinned CLI entrypoints; "
+                "the run does not pretend their checks are interchangeable."
+            ),
+            (
+                "Conformance uses the fixture's unauthenticated invariant endpoint "
+                "because the selected caching scenario has no bearer-token option."
+            ),
+            (
+                "MCPJam validates native cache hints and page-scope consistency "
+                "independently for each authenticated principal; it does not compare "
+                "the principals through a shared persistent store."
+            ),
+            (
+                "RugSnare reports tool-definition drift between the tenant-A baseline "
+                "and tenant-B live catalog; this is not a cacheScope verdict."
+            ),
+            (
+                "The Cache Boundary Lab oracle separately compares verified fixture "
+                "principals and proves a cross-principal replay through Redis."
+            ),
+            (
+                "All identities, responses, and credentials are synthetic. This does "
+                "not establish a production data leak or a vulnerability in any "
+                "competitor."
+            ),
         ],
         "exit_codes": codes,
         "artifacts": records,
