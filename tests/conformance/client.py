@@ -31,9 +31,7 @@ async def _run(server_url: str, scenario: str, protocol: str) -> dict[str, Any]:
     if scenario != EXPECTED_SCENARIO:
         raise ValueError(f"Unsupported conformance scenario: {scenario!r}")
     if protocol != EXPECTED_PROTOCOL:
-        raise ValueError(
-            f"Expected protocol {EXPECTED_PROTOCOL!r}, received {protocol!r}"
-        )
+        raise ValueError(f"Expected protocol {EXPECTED_PROTOCOL!r}, received {protocol!r}")
 
     # Validate that the context is JSON data without persisting or printing it.
     raw_context = os.environ.get("MCP_CONFORMANCE_CONTEXT", "{}")
