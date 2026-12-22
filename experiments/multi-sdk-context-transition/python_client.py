@@ -89,6 +89,7 @@ async def run(base_url: str, scenario_path: Path, output_path: Path) -> None:
                 "client": "python",
                 "scenario_id": scenario["scenario_id"],
                 "sdk_version": importlib.metadata.version("mcp"),
+                "sdk_commit": os.environ["MCPRC_PYTHON_SDK_COMMIT"],
                 "protocol_revision": scenario["protocol_revision"],
                 "initial_epoch": start["epoch"],
                 "transition_epoch": current["epoch"],
