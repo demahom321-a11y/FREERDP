@@ -4,7 +4,7 @@ import type { InputRequests } from '@modelcontextprotocol/core-internal';
 
 import { SQLiteTaskStore } from './sqlite-task-store.external';
 
-const [mode, databasePath, taskId, principal, arg] = process.argv.slice(2);
+const [mode, databasePath, taskId, principal, ...args] = process.argv.slice(2);
 const encodedKey = process.env.MCPRC_TASK_HMAC_KEY;
 if (!mode || !databasePath || !taskId || !principal || !encodedKey) {
     throw new Error('worker requires mode, database path, task id, principal and HMAC key');
@@ -28,6 +28,44 @@ const approvalRequest: InputRequests = {
         }
     }
 };
+
+
+
+async function abandonLease(): Promise<void> {
+    const leaseMs = Number(args[0] ?? '300');
+    const workerId = 'crashed-worker-' + process.pid;
+    const lease = await store.claimLease(taskId, workerId, access, leaseMs);
+    if (lease === undefined) throw new Error('crash worker could not claim task lease');
+    process.stdout.write(JSON.stringify({ status: 'LEASE_CLAIMED', lease }) + '\n');
+    // The test harness kills this process after observing the committed lease.
+    await new Promise<void>(() => undefined);
+}
+
+async function recoverLease(): Promise<void> {
+    const leaseMs = Number(args[0] ?? '2000');
+    const barrierPath = args[1];
+    if (!barrierPath) throw new Error('recovery worker requires a completion barrier path');
+    const workerId = 'recovery-worker-' + process.pid;
+    const lease = await store.claimLease(taskId, workerId, access, leaseMs);
+    if (lease === undefined) throw new Error('recovery worker could not reclaim expired task');
+    process.stdout.write(JSON.stringify({ status: 'LEASE_CLAIMED', lease }) + '\n');
+
+    for (let attempt = 0; attempt < 800 && !existsSync(barrierPath); attempt += 1) {
+        await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    if (!existsSync(barrierPath)) throw new Error('recovery completion barrier was not released');
+    const completed = await store.completeWithLease(
+        lease,
+        { content: [{ type: 'text', text: 'recovered-after-worker-crash' }] },
+        access
+    );
+    if (!completed) throw new Error('recovery worker lost its current fencing token');
+    process.stdout.write(JSON.stringify({
+        status: 'RECOVERED',
+        fencing_token: lease.fencingToken,
+        attempt: lease.attempt
+    }) + '\n');
+}
 
 async function ownerLifecycle(): Promise<void> {
     const initial = await store.get(taskId, access);
@@ -104,6 +142,8 @@ try {
     if (mode === 'owner') await ownerLifecycle();
     else if (mode === 'foreign') await foreignProbe();
     else if (mode === 'race-update') await raceUpdate();
+    else if (mode === 'lease-abandon') await abandonLease();
+    else if (mode === 'lease-recover') await recoverLease();
     else throw new Error('unsupported worker mode: ' + mode);
 } catch (error) {
     process.stderr.write((error instanceof Error ? error.stack : String(error)) + '\n');
