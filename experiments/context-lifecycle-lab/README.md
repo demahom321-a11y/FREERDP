@@ -8,10 +8,10 @@ It is deliberately not a replacement for MCP Conformance, an OAuth implementatio
 
 ## Pinned implementation under test
 
-- SDK: \`modelcontextprotocol/typescript-sdk\`
-- Exact source commit: \`fae78de4b96fac9a5999e8dbbaf089750e60461f\`
-- SDK release line: \`@modelcontextprotocol/server 2.6.0\`
-- Protocol revision: \`2026-07-28\`
+- SDK: `modelcontextprotocol/typescript-sdk`
+- Exact source commit: `fae78de4b96fac9a5999e8dbbaf089750e60461f`
+- SDK release line: `@modelcontextprotocol/server 2.6.0`
+- Protocol revision: `2026-07-28`
 - Test runner: Vitest inside the checked-out upstream workspace.
 
 The workflow checks out the official source at the exact commit, copies the probes into the upstream server test workspace, installs its frozen dependency graph, and runs them against the real SDK implementations. The probes do not substitute a local reimplementation of the Tasks or Events handlers.
@@ -23,8 +23,8 @@ The workflow checks out the official source at the exact commit, copies the prob
 The Tasks probe tests the boundary between the SDK's default principal policy and a host's stronger authorization-context policy:
 
 1. It demonstrates that the SDK default principal is the OAuth client ID plus token subject when present. Changes to issuer, audience, tenant, scopes, or policy epoch alone do not change that default principal. This is documented SDK behavior, not a reported SDK vulnerability.
-2. It supplies a host \`principal\` callback that binds client, issuer, subject, audience, tenant, sorted effective scopes, and a monotonic policy epoch through a keyed HMAC.
-3. It tests denial of \`tasks/get\`, \`tasks/update\`, and \`tasks/cancel\` from a different context, with the same non-enumerating \`Task not found\` response.
+2. It supplies a host `principal` callback that binds client, issuer, subject, audience, tenant, sorted effective scopes, and a monotonic policy epoch through a keyed HMAC.
+3. It tests denial of `tasks/get`, `tasks/update`, and `tasks/cancel` from a different context, with the same non-enumerating `Task not found` response.
 4. It tests an A → B → A transition where the policy epoch advances. An old task remains inaccessible after the context returns to the same user, tenant, and scopes.
 5. It tests fail-closed behavior when the host cannot establish a trusted principal.
 
@@ -33,7 +33,7 @@ The Tasks probe tests the boundary between the SDK's default principal policy an
 The Events probe exercises the SDK's real webhook subscription store and delivery path:
 
 1. It creates webhook subscriptions under two distinct authorization contexts and verifies the SDK derives distinct subscription IDs.
-2. It uses the host event \`match\` callback to route a tenant-scoped event only to its intended principal.
+2. It uses the host event `match` callback to route a tenant-scoped event only to its intended principal.
 3. It verifies the delivered webhook's HMAC signature using the subscription secret.
 4. It verifies that a later policy epoch cannot unsubscribe an earlier epoch's subscription.
 5. It verifies that webhook subscription creation without a principal is rejected before any webhook send is attempted.
@@ -58,7 +58,7 @@ A principal digest is an authorization binding, not a substitute for rechecking 
 
 ## Run locally
 
-From the repository root, after checking out the exact SDK source commit into \`vendor/typescript-sdk\` and installing its frozen workspace dependencies:
+From the repository root, after checking out the exact SDK source commit into `vendor/typescript-sdk` and installing its frozen workspace dependencies:
 
     mkdir -p vendor/typescript-sdk/packages/server/test/ext/tasks
     mkdir -p vendor/typescript-sdk/packages/server/test/ext/events
@@ -84,11 +84,11 @@ The evidence manifest records the exact upstream commit, relevant source-file SH
 
 ## Explicit limitations
 
-- Authentication contexts are synthetic \`AuthInfo\` objects. No real OAuth authorization server, JWT verifier, OIDC provider, or production host middleware is exercised.
-- The example's \`principal\` callbacks are test fixtures. The production host is responsible for trustworthy claim validation, tenant derivation, effective-permission derivation, and monotonic policy epochs.
-- Tasks use the SDK's \`InMemoryTaskStore\`. No durable task database, worker queue, crash recovery, or multi-host execution is tested.
+- Authentication contexts are synthetic `AuthInfo` objects. No real OAuth authorization server, JWT verifier, OIDC provider, or production host middleware is exercised.
+- The example's `principal` callbacks are test fixtures. The production host is responsible for trustworthy claim validation, tenant derivation, effective-permission derivation, and monotonic policy epochs.
+- Tasks use the SDK's `InMemoryTaskStore`. No durable task database, worker queue, crash recovery, or multi-host execution is tested.
 - Events use the SDK's in-memory webhook store and a recording sender. No public webhook receiver, DNS resolution, TLS, SSRF boundary, retry queue, or multi-replica database is exercised.
-- Event routing depends on the application's \`match\` callback. The SDK cannot infer application-specific tenant ownership from arbitrary event payloads.
+- Event routing depends on the application's `match` callback. The SDK cannot infer application-specific tenant ownership from arbitrary event payloads.
 - This lane does not prove cross-tenant exposure, production exploitability, prevalence, or exactly-once delivery.
 - Tasks and Events are extension APIs whose stability is distinct from the stable core protocol. Re-pin and review the source before claiming support for a later SDK release.
 
