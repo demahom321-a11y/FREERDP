@@ -275,6 +275,7 @@ async def test_redis_malformed_entry_degrades_to_miss_and_is_removed(redis_url: 
         await store.clear()
         await client.aclose()
 
+
 @pytest.mark.anyio
 async def test_notification_on_one_client_does_not_fence_another_clients_inflight_write(
     redis_url: str,
@@ -315,4 +316,3 @@ async def test_notification_on_one_client_does_not_fence_another_clients_infligh
     finally:
         await writer_store.clear()
         await _close(writer_client, invalidator_client)
-
