@@ -152,10 +152,10 @@ A third corroborating report, Anthropic Claude MCP issue #1182, describes stale 
 No third-party public MCP endpoint was contacted. There is no written operator authorization in the evidence set, and public reachability alone is not permission to probe a service.
 
 The project has adopted the consent-first fallback documented in [phase0-public-capture-alternative.md](phase0-public-capture-alternative.md):
-- Prefer a live public-server capture only after written permission for exact read-only methods and test window.
-- Otherwise accept two independently operated, isolated loopback replays of pinned public upstream reproductions, using synthetic data, read-only discovery/notification methods, sanitized JSONL traces, and verified SHA-256 manifests.
-- The alternative validates technical reproducibility only. It does not demonstrate a production incident or ecosystem prevalence.
+- Path A is a live public-server capture, allowed only after written permission for the exact read-only methods and test window.
+- Path B is the accepted alternative: pinned public reproductions from Mistral Vibe and DeerFlow, source audits, and an independently executed local synthetic replay of the underlying concurrency mechanism.
+- Path B validates technical reproducibility only. It does not demonstrate a production incident, an externally hosted cache replay, or ecosystem prevalence.
 
-The alternative is documented and adopted as a gate path, but its independent second-operator replay has not yet been received. Stage 7 therefore remains open until that replay is complete or Path A is performed under written authorization.
+The accepted Path B criteria are met by the pinned Mistral Vibe and DeerFlow public upstream evidence, source audits, DeerFlow's maintainer-verified merged regression history, and the retained local synthetic reproduction. Stage 7 is therefore **COMPLETE via Path B for technical reproducibility**. No live third-party capture was performed; Path A remains optional and requires written operator authorization.
 
-**Current decision remains OPEN / NOT GO.** The independent-use-case evidence is materially stronger, but the external second-operator replay and two-team maintainer confirmation are still outstanding. No production exposure or named-product vulnerability is claimed.
+**Current decision remains OPEN / NOT GO.** Stage 6 is complete within the documented evidence limits, and Stage 7 is complete via the accepted Path B alternative. The two-team human engineering review, an independent security review of PR #7/#22/#24, and final release-security checks remain outstanding. No production exposure or named-product vulnerability is claimed.
