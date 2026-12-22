@@ -37,8 +37,8 @@ async function abandonLease(): Promise<void> {
     const lease = await store.claimLease(taskId, workerId, access, leaseMs);
     if (lease === undefined) throw new Error('crash worker could not claim task lease');
     process.stdout.write(JSON.stringify({ status: 'LEASE_CLAIMED', lease }) + '\n');
-    // The test harness kills this process after observing the committed lease.
-    await new Promise<void>(() => undefined);
+    // Keep an event-loop handle alive until the harness kills this process.
+    setInterval(() => undefined, 60_000);
 }
 
 async function recoverLease(): Promise<void> {
