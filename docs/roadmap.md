@@ -33,7 +33,8 @@ This lane is experimental and does not change the existing snapshot comparator's
 - [x] Add an in-memory Context Epoch Fence reference model for authorization, server, protocol, and tool-catalog transitions; test ABA, stale cache/delivery release, and atomic local commit.
 - [x] Add a durable same-host multi-process SQLite fence authority and opaque-reference delivery-intent queue.
 - [x] Add an experimental `ContextBoundDeliveryDispatcher` that consumes the durable queue, renews a per-fence gate during awaited sends, blocks concurrent context transitions, and classifies ambiguous sends as `unknown`.
-- [ ] Integrate the dispatcher into a concrete host framework and enforce invocation ID plus epoch at the final recipient/mailbox result-exposure boundary.
+- [x] Add an experimental Starlette ASGI recipient mailbox that validates invocation ID and epoch at publication and consumption against the same SQLite authority; tests use synthetic trusted-context middleware, not a production identity provider.
+- [ ] Validate invocation-context derivation and epoch transitions with a real authorization provider and production host middleware.
 - [ ] Add a multi-host fence authority backed by a service with documented linearizable transactions.
 - [x] Add a pinned Python SDK client adapter and local Streamable HTTP integration tests for pre-dispatch and in-flight response fencing.
 - [ ] Validate the provisional SDK middleware integration against independent SDK releases and a real authorization provider.
