@@ -40,7 +40,7 @@ This lane is experimental and does not change the existing snapshot comparator's
 - [ ] Validate the provisional SDK middleware integration against independent SDK releases and a real authorization provider.
 - [x] Treat stale mutating outcomes as unknown and block a second ambiguous send; require caller reconciliation, never blind retry.
 - [x] Add a deterministic Context Equivalence Oracle that distinguishes credential rotation from changes to tenant, audience, effective permissions, roles, and policy revision; validate it against verified OIDC claims.
-- [ ] Add a Boundary Trace model linking authorization context, catalog/schema, request metadata, cache/gateway decision, server authorization, and recipient outcome without retaining raw credentials or claims.
+- [x] Add a bounded Boundary Trace model linking authorization context, catalog/schema, request metadata, cache/gateway decision, server authorization, and recipient outcome without retaining raw credentials or claims.
 - [ ] Run context-transition scenarios against real Python, TypeScript, and Rust SDK clients, with the same server fixture and context transition script.
 
 The pinned TypeScript SDK coordinator probe runs as a CI job alongside the Python matrix and Inspector end-to-end checks. The Python adapter lane separately validates the 2.4.1 upstream source tag; PyPI distribution pinning remains gated on publication of that version.
