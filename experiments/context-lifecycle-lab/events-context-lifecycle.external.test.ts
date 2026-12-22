@@ -103,7 +103,7 @@ function recordingSender() {
 }
 
 function principalClient(events: EventsExtension, context: TrustedContextFixture) {
-    return serve(events, { authInfo: authInfo(context), responseMode: 'json' });
+    return serve(events, { authInfo: authInfo(context) });
 }
 
 function eventPostsFor(requests: WebhookSendRequest[], subscriptionId: string): WebhookSendRequest[] {
@@ -181,7 +181,6 @@ describe('EventsExtension context lifecycle assurance', () => {
             getPrincipal,
             webhookRetryDelaysMs: []
         });
-        all.push(events);
         const event = events.registerEvent('release.changed', {
             emitOnly: true,
             replay: false,
@@ -229,7 +228,6 @@ describe('EventsExtension context lifecycle assurance', () => {
             webhookSender: sender,
             getPrincipal
         });
-        all.push(events);
         events.registerEvent('release.changed', {
             emitOnly: true,
             replay: false,
