@@ -129,12 +129,8 @@ def main() -> int:
             f"expected {EXPECTED_SERVER_VERSION}, got {actual_version!r}"
         )
 
-    project_probe_records = [
-        sha_record(repo_root, relative_path) for relative_path in PROBE_FILES
-    ]
-    copied_probe_records = [
-        sha_record(sdk_root, copied_path) for _, copied_path in COPIED_PROBES
-    ]
+    project_probe_records = [sha_record(repo_root, relative_path) for relative_path in PROBE_FILES]
+    copied_probe_records = [sha_record(sdk_root, copied_path) for _, copied_path in COPIED_PROBES]
     for project_record, copied_record in zip(
         project_probe_records, copied_probe_records, strict=True
     ):
@@ -144,9 +140,7 @@ def main() -> int:
                 f"{project_record['path']} != {copied_record['path']}"
             )
 
-    upstream_records = [
-        sha_record(sdk_root, relative_path) for relative_path in UPSTREAM_SOURCES
-    ]
+    upstream_records = [sha_record(sdk_root, relative_path) for relative_path in UPSTREAM_SOURCES]
     script_record = sha_record(repo_root, "experiments/context-lifecycle-lab/emit-evidence.py")
 
     repository_commit = run_git(repo_root, "rev-parse", "HEAD")
