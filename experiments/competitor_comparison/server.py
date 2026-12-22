@@ -158,6 +158,35 @@ async def _list_resource_templates(
     )
 
 
+async def _authenticated_list_resources(
+    ctx: ServerRequestContext[Any],
+    _params: PaginatedRequestParams | None,
+) -> ListResourcesResult:
+    if ctx.request is None or ctx.request.user is None:
+        raise RuntimeError("The authenticated fixture requires a verified bearer subject.")
+    subject = ctx.request.user.access_token.subject
+    if subject not in _SUBJECT_TO_METRIC:
+        raise RuntimeError("The authenticated fixture received an unexpected subject.")
+    return ListResourcesResult(
+        resources=[
+            Resource(
+                name="phase0-resource",
+                uri="phase0://resource/example",
+                description="Synthetic resource for the Phase 0 cache fixture.",
+                mime_type="text/plain",
+            ),
+            Resource(
+                name="phase0-private-resource",
+                uri="phase0://resource/private",
+                description="Synthetic principal-partitioned resource for the Phase 0 cache fixture.",
+                mime_type="text/plain",
+            ),
+        ],
+        ttl_ms=30_000,
+        cache_scope="public",
+    )
+
+
 async def _read_resource(
     _ctx: ServerRequestContext[Any],
     params: ReadResourceRequestParams,
@@ -258,7 +287,7 @@ def _build_app() -> tuple[Starlette, Server, Server]:
         cache_hints=authenticated_cache_hints,
         on_list_tools=_authenticated_list_tools,
         on_list_prompts=_list_prompts,
-        on_list_resources=_list_resources,
+        on_list_resources=_authenticated_list_resources,
         on_list_resource_templates=_list_resource_templates,
         on_read_resource=_authenticated_read_resource,
     )
