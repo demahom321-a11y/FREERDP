@@ -100,7 +100,7 @@ def build_manifest(root: Path) -> dict[str, object]:
         "pinned_tools": {
             "mcp_python_sdk": "2.4.0",
             "mcp_conformance": "0.2.0",
-            "mcpjam_cli": "7.5.0",
+            "mcpjam_cli": "7.4.0",
             "rugsnare": "1.8.0",
         },
         "fixture": {

@@ -55,7 +55,7 @@ npx --yes @modelcontextprotocol/conformance@0.2.0 server \
   2>"$OUT/conformance/conformance.stderr.log"
 CONFORMANCE_STATUS=$?
 
-npx --yes @mcpjam/cli@7.5.0 --no-telemetry conformance run \
+npx --yes @mcpjam/cli@7.4.0 --no-telemetry conformance run \
   --suite protocol \
   --protocol-version 2026-07-28 \
   --check-id modern-cache-hint-coverage \
@@ -68,7 +68,7 @@ npx --yes @mcpjam/cli@7.5.0 --no-telemetry conformance run \
   2>"$OUT/mcpjam/tenant-a.stderr.log"
 MCPJAM_A_STATUS=$?
 
-npx --yes @mcpjam/cli@7.5.0 --no-telemetry conformance run \
+npx --yes @mcpjam/cli@7.4.0 --no-telemetry conformance run \
   --suite protocol \
   --protocol-version 2026-07-28 \
   --check-id modern-cache-hint-coverage \

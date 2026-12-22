@@ -36,7 +36,7 @@ through the official Python SDK Bearer middleware.
 | Tool | Pinned version | Native entrypoint in this harness | What it measures here |
 |---|---:|---|---|
 | MCP Conformance | 0.2.0 | `conformance server --scenario caching` | Required cache hints and valid values on the invariant public endpoint. The selected CLI scenario does not supply two bearer principals. |
-| MCPJam CLI | 7.5.0 | `mcpjam conformance run` | Cache-hint coverage, valid `ttlMs/cacheScope`, and page-to-page scope consistency, run separately with tenant A and tenant B credentials. |
+| MCPJam CLI | 7.4.0 | `mcpjam conformance run` | Cache-hint coverage, valid `ttlMs/cacheScope`, and page-to-page scope consistency, run separately with tenant A and tenant B credentials. |
 | RugSnare | 1.8.0 | `rugsnare scan` then `rugsnare diff` | Tool-catalog definition drift between the tenant-A baseline and tenant-B live listing. This is not a cacheScope or response-cache test. |
 
 The custom Cache Boundary Lab oracle uses the official Python SDK 2.4.0
