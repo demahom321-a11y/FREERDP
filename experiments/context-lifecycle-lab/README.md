@@ -26,7 +26,7 @@ The Tasks probe tests the boundary between the SDK's default principal policy an
 2. It supplies a host `principal` callback that binds client, issuer, subject, audience, tenant, sorted effective scopes, and a monotonic policy epoch through a keyed HMAC.
 3. It tests denial of `tasks/get`, `tasks/update`, and `tasks/cancel` from a different context, with the same non-enumerating `Task not found` response.
 4. It tests an A → B → A transition where the policy epoch advances. An old task remains inaccessible after the context returns to the same user, tenant, and scopes.
-5. It tests fail-closed behavior when the host cannot establish a trusted principal.
+5. It tests the host callback rejecting an unauthenticated task-creation request; the SDK returns that tool-handler failure as an `isError` tool result, and no task handle is issued. The SDK itself deliberately permits an unbound task when the principal callback returns `undefined`, so production hosts must enforce their own fail-closed policy.
 
 ### Events
 
