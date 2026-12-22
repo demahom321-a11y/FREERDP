@@ -108,7 +108,7 @@ Configured sampling, elicitation, and roots callbacks are wrapped. The adapter c
 
 The dispatcher alone protects the awaited send. To prevent a valid delivery for one invocation from being consumed by another invocation, the repository now includes `InvocationEpochMailbox`.
 
-The request handler must receive its invocation ID and epoch from trusted host middleware. Do not copy them from a query parameter, JSON body, or unverified header. The request creates a mailbox bound to that trusted pair; the dispatcher's send callback resolves the mailbox by invocation ID and calls `publish()` synchronously:
+The request handler must receive its invocation ID and epoch from trusted host middleware. Do not copy them from a query parameter, JSON body, or unverified header. The request creates a mailbox bound to that trusted pair. The dispatcher's send callback resolves the mailbox by invocation ID and calls `publish()` synchronously. After `deliver_next()` returns, the dispatcher owner settles that exact mailbox using the returned delivery status:
 
 ```python
 from mcp_release_check.recipient_mailbox import InvocationEpochMailbox
@@ -131,7 +131,7 @@ def deliver_to_request(invocation_id: str, epoch: int, payload) -> None:
 result = await mailbox.receive()
 ```
 
-The SQLite authority validates both boundaries. Publication requires the exact invocation ID, exact epoch, current binding, a `dispatching` delivery row, and the matching live dispatch gate. Consumption requires that same row to have settled as `sent` and that the epoch is still current. The epoch is monotonic, so a result captured in A is rejected after A → B → A.
+The SQLite authority validates both boundaries. Publication requires the exact invocation ID, exact epoch, current binding, a `dispatching` delivery row, and the matching live dispatch gate. The mailbox does not wake the request handler until the dispatcher owner reports the settled outcome; only `sent` can release a result. It checks the durable `sent` state on settlement and re-checks it at the final consume boundary. A result captured in A is rejected after A → B → A because the epoch is monotonic. For `unknown` or `discarded`, the mailbox wakes with a rejection and never returns the payload.
 
 The mailbox is bounded to one result and is process-local. The consuming check is the recipient-side release linearization point: after `receive()` returns, application code must not forward that value into another principal's or invocation's output path. A cross-process broker, another web worker, or an external result channel must implement an equivalent check at the actual consumer boundary. The included Starlette integration test uses synthetic trusted-context middleware; it does not validate tokens or represent a production identity provider.
 
@@ -143,7 +143,7 @@ The dedicated workflow installs the pinned SDK and runs the adapter against a lo
 - a transition while an MRTR elicitation callback is awaiting;
 - direct/unwrapped protected requests and SDK-cache bypass;
 - suppression of an ambiguous second mutating send;
-- Starlette request-scoped mailbox delivery with invocation mismatch, epoch mismatch, A → B → A rejection, and transition exclusion while the dispatcher gate is active.
+- Starlette request-scoped mailbox delivery with explicit dispatcher-settlement notification, invocation mismatch, epoch mismatch, A → B → A rejection, and transition exclusion while the dispatcher gate is active.
 
 These are controlled tests, not tests against a public third-party server or a production identity provider. The SQLite unit tests use spawned processes to test shared-file serialization; the Streamable HTTP adapter test uses two independent SQLite authority instances against the same file. Passing them does not establish a cross-tenant disclosure vulnerability or prove ecosystem-wide prevalence.
 
