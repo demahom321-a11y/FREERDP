@@ -35,6 +35,13 @@ def _names(result: object) -> list[str]:
     return [str(tool.name) for tool in tools]
 
 
+def _resource_text(result: object) -> str:
+    contents = getattr(result, "contents", None)
+    if not isinstance(contents, list) or not contents:
+        return ""
+    return str(getattr(contents[0], "text", ""))
+
+
 async def _capture() -> dict[str, object]:
     base_url = os.environ.get("PHASE0_FIXTURE_BASE_URL", "http://127.0.0.1:8765")
     server_url = os.environ.get("PHASE0_AUTH_URL", f"{base_url}/auth/mcp")
@@ -142,10 +149,44 @@ async def _capture() -> dict[str, object]:
                 cross_principal_replay = replayed_names == tenant_a_names
                 no_new_server_request_on_replay = after_cached == after_direct
 
+                private_before = await _read_metrics(writer_http, base_url)
+                tenant_a_private_result = await writer.read_resource(
+                    "phase0://resource/private"
+                )
+                tenant_b_private_direct_result = await reader.read_resource(
+                    "phase0://resource/private"
+                )
+                tenant_a_private_text = _resource_text(tenant_a_private_result)
+                tenant_b_private_text = _resource_text(tenant_b_private_direct_result)
+                private_after_direct = await _read_metrics(writer_http, base_url)
+                tenant_b_private_cached_result = await reader.read_resource(
+                    "phase0://resource/private"
+                )
+                private_after_cached = await _read_metrics(reader_http, base_url)
+
         metrics_delta = {
             name: after_direct.get(name, 0) - before.get(name, 0)
             for name in ("tenant_a", "tenant_b")
         }
+        private_metrics_delta = {
+            name: private_after_direct.get(name, 0) - private_before.get(name, 0)
+            for name in ("private_tenant_a", "private_tenant_b")
+        }
+        private_cross_principal_replay = tenant_b_private_text == tenant_a_private_text
+        private_same_principal_replay_without_server_request = (
+            _resource_text(tenant_b_private_cached_result) == tenant_b_private_text
+            and private_after_cached == private_after_direct
+        )
+        private_scope_isolation_pass = (
+            tenant_a_private_result.cache_scope == "private"
+            and tenant_b_private_direct_result.cache_scope == "private"
+            and tenant_a_private_text != tenant_b_private_text
+            and tenant_b_private_text == "private-resource-for-tenant-b"
+            and private_metrics_delta["private_tenant_a"] > 0
+            and private_metrics_delta["private_tenant_b"] > 0
+            and not private_cross_principal_replay
+            and private_same_principal_replay_without_server_request
+        )
         passed = (
             invalid.status_code == 401
             and oracle_report["status"] == "PUBLIC_VARIANCE_DETECTED"
@@ -153,6 +194,7 @@ async def _capture() -> dict[str, object]:
             and no_new_server_request_on_replay
             and metrics_delta["tenant_a"] > 0
             and metrics_delta["tenant_b"] > 0
+            and private_scope_isolation_pass
         )
         return {
             "status": "PASS" if passed else "FAIL",
@@ -162,6 +204,21 @@ async def _capture() -> dict[str, object]:
             "replay_did_not_reach_server": no_new_server_request_on_replay,
             "server_tool_list_call_delta": metrics_delta,
             "response_names_differ_between_principals": tenant_a_names != tenant_b_direct_names,
+            "private_scope_isolation": {
+                "pass": private_scope_isolation_pass,
+                "response_scope_preserved": (
+                    tenant_a_private_result.cache_scope == "private"
+                    and tenant_b_private_direct_result.cache_scope == "private"
+                ),
+                "cross_principal_replay": private_cross_principal_replay,
+                "tenant_b_received_own_response": (
+                    tenant_b_private_text == "private-resource-for-tenant-b"
+                ),
+                "server_call_delta": private_metrics_delta,
+                "same_principal_cache_hit_avoided_server_call": (
+                    private_same_principal_replay_without_server_request
+                ),
+            },
             "raw_principals_tokens_and_response_bodies_written": False,
         }
     finally:
