@@ -44,8 +44,35 @@ def _post_form(url: str, values: dict[str, str]) -> dict[str, Any]:
         },
         method="POST",
     )
-    with urlopen(request, timeout=10) as response:
-        payload = json.loads(response.read(1024 * 1024))
+    try:
+        with urlopen(request, timeout=10) as response:
+            payload = json.loads(response.read(1024 * 1024))
+    except Exception as exc:
+        # Keep the diagnostic useful without echoing request form data,
+        # client secrets, passwords, or access tokens.
+        from urllib.error import HTTPError
+
+        if isinstance(exc, HTTPError):
+            try:
+                error_payload = json.loads(exc.read(16 * 1024))
+            except (json.JSONDecodeError, OSError):
+                error_payload = {}
+            description = (
+                error_payload.get("error_description")
+                if isinstance(error_payload, dict)
+                else None
+            )
+            error_code = (
+                error_payload.get("error")
+                if isinstance(error_payload, dict)
+                else None
+            )
+            raise AssertionError(
+                f"OIDC token endpoint returned HTTP {exc.code}: "
+                f"{error_code or 'unknown_error'}; "
+                f"{description or 'no error description'}"
+            ) from exc
+        raise
     if not isinstance(payload, dict):
         raise AssertionError("Identity provider returned a non-object token response")
     return payload
