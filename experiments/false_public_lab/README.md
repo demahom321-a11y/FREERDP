@@ -65,6 +65,8 @@ identity, and `share_public=True`:
    test subjects and reports `PUBLIC_VARIANCE_DETECTED`.
 4. Client B performs a normal lookup and receives tenant A's cached tools from
    Redis. The server handler is not called a third time.
+5. A request with an unrecognized fixture Bearer token receives HTTP 401 before
+   the MCP handler runs.
 
 This proves the false-public cache-hit mechanism through the actual SDK
 Streamable HTTP client/server and Redis adapter. The test identities and data
