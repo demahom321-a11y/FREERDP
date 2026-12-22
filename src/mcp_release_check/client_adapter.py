@@ -24,7 +24,7 @@ from mcp_types import INVALID_REQUEST, ErrorData
 from .context_fence import ContextEpochFence, FenceDecision, OperationLease
 
 T = TypeVar("T")
-SDK_VERSION = "2.4.0"
+SDK_VERSION = "2.4.1"
 
 
 class OperationEffect(StrEnum):
