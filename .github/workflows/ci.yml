@@ -123,7 +123,7 @@ jobs:
         run: ruff check experiments/false_public_lab tests/integration/test_python_sdk_cache_adapter.py
 
       - name: Exercise the official SDK cache coordinator and store
-        run: pytest -q tests/integration/test_python_sdk_cache_adapter.py
+        run: PYTHONPATH="$GITHUB_WORKSPACE" pytest -q tests/integration/test_python_sdk_cache_adapter.py
 
   context-transition-assurance:
     name: Context transition assurance (pinned TypeScript SDK)
