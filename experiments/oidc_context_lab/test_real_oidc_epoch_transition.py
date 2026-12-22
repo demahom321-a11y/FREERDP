@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+from dataclasses import replace
 from typing import Any
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -19,6 +20,10 @@ from experiments.oidc_context_lab.keycloak_oidc import (
     OIDCContextMiddleware,
     OIDCTokenRejected,
     VerifiedOIDCContext,
+)
+from mcp_release_check.context_equivalence import (
+    ContextEquivalenceOracle,
+    ContextEquivalenceStatus,
 )
 from mcp_release_check.delivery import ContextBoundDeliveryDispatcher
 from mcp_release_check.recipient_mailbox import InvocationEpochMailbox, RecipientResultRejected
@@ -212,6 +217,23 @@ def test_real_keycloak_tokens_are_verified_against_discovery_jwks_and_claim_poli
     assert bob.tenant == "tenant-b"
     assert bob.policy_epoch == 9
     assert {"mcp-reader", "mcp-admin"}.issubset(set(bob.realm_roles))
+
+    oracle = ContextEquivalenceOracle()
+    assert (
+        oracle.compare(alice.authorization_context(), replace(alice).authorization_context()).status
+        is ContextEquivalenceStatus.EQUIVALENT
+    )
+    reduced_permissions = replace(
+        alice,
+        scopes=("reports:read",),
+        policy_epoch=alice.policy_epoch + 1,
+    )
+    reduced_verdict = oracle.compare(
+        alice.authorization_context(),
+        reduced_permissions.authorization_context(),
+    )
+    assert reduced_verdict.status is ContextEquivalenceStatus.DIFFERENT
+    assert reduced_verdict.changed_dimensions == ("effective_scopes", "policy_revision")
 
     other_client_verifier = build_verifier(client_id="wrong-audience-client")
     with pytest.raises(OIDCTokenRejected):

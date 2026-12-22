@@ -190,3 +190,20 @@ The dispatcher passes the invocation ID and epoch to the host send callback. A h
 ## Evidence and deployment boundaries
 
 The default comparator remains offline. The optional SDK adapter is network-capable because it uses the host-configured MCP client. The TypeScript SDK lab remains a local pinned-source experiment. SQLite support is same-host only. No local test result should be promoted into a production authorization or cross-tenant security claim without an independently reproduced end-to-end test.
+
+## Authorization context equivalence
+
+The Context Equivalence Oracle compares trusted host-projected authorization facts independently from the epoch fence. Its default dimensions are issuer, subject, OAuth client, audiences, tenant, effective scopes, roles, and policy revision. Applications can add entitlements and authentication context when those affect authorization decisions.
+
+The result is three-valued:
+
+- EQUIVALENT: every configured dimension is present and equal.
+- DIFFERENT: at least one known dimension differs.
+- INDETERMINATE: no known difference exists, but one or more configured dimensions are unavailable.
+
+This distinction is important because a missing scope claim must not silently become an explicitly empty scope set. A known mismatch remains decisive even if another field is unknown.
+
+The oracle excludes credential material and token-lifetime metadata from the authorization projection. A token refresh can therefore remain equivalent when effective authorization is unchanged, while a scope reduction or policy revision change is different even for the same subject. Hosts remain responsible for token validation and authoritative policy freshness.
+
+A host-keyed HMAC of the configured canonical dimensions can feed the authorization fingerprint in ContextBinding. Raw identity facts are not written to evidence output. Server identity, protocol revision, and tool-catalog fingerprints remain separate ContextBinding dimensions so that authorization, server, protocol, and catalog changes are not conflated.
+
