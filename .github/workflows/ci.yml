@@ -243,7 +243,7 @@ jobs:
   competitor-comparison:
     # Run only for the stacked benchmark PR. Keep the false-public parent PR
     # and unrelated branches on their existing CI path.
-    if: (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feat/phase0-competitor-comparison') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/phase0-competitor-comparison') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feat/phase0-competitor-comparison')
+    if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feat/phase0-competitor-comparison') || github.ref == 'refs/heads/feat/phase0-competitor-comparison' }}
     name: Pinned MCP competitor comparison
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -301,4 +301,3 @@ jobs:
           path: ${{ runner.temp }}/phase0-competitor-comparison/
           if-no-files-found: warn
           retention-days: 30
-
