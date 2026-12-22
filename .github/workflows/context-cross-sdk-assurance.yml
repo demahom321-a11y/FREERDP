@@ -76,10 +76,10 @@ jobs:
       - name: Start the shared Streamable HTTP fixture
         run: |
           set -euo pipefail
-          mkdir -p .cross-sdk-evidence
+          mkdir -p cross-sdk-evidence
           nohup python experiments/multi-sdk-context-transition/server.py \
-            --port 8765 > .cross-sdk-evidence/fixture.log 2>&1 &
-          echo $! > .cross-sdk-evidence/fixture.pid
+            --port 8765 > cross-sdk-evidence/fixture.log 2>&1 &
+          echo $! > cross-sdk-evidence/fixture.pid
           python - <<'PY'
           import time
           import urllib.request
@@ -101,7 +101,7 @@ jobs:
           python experiments/multi-sdk-context-transition/python_client.py \
             --base-url "$MCPRC_BASE_URL" \
             --scenario "$MCPRC_SCENARIO_PATH" \
-            --output .cross-sdk-evidence/python.json
+            --output cross-sdk-evidence/python.json
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -121,7 +121,7 @@ jobs:
           MCPRC_BASE_URL: ${{ env.MCPRC_BASE_URL }}
           MCPRC_SCENARIO_PATH: ${{ env.MCPRC_SCENARIO_PATH }}
           MCPRC_TYPESCRIPT_SDK_COMMIT: ${{ env.MCPRC_TYPESCRIPT_SDK_COMMIT }}
-          MCPRC_TS_EVIDENCE_OUT: ${{ github.workspace }}/.cross-sdk-evidence/typescript.json
+          MCPRC_TS_EVIDENCE_OUT: ${{ github.workspace }}/cross-sdk-evidence/typescript.json
         run: |
           set -euo pipefail
           cp "$GITHUB_WORKSPACE/experiments/multi-sdk-context-transition/typescript-client.external.test.ts" \
@@ -135,7 +135,7 @@ jobs:
         env:
           MCPRC_BASE_URL: ${{ env.MCPRC_BASE_URL }}
           MCPRC_SCENARIO_PATH: ${{ env.MCPRC_SCENARIO_PATH }}
-          MCPRC_RUST_EVIDENCE_OUT: ${{ github.workspace }}/.cross-sdk-evidence/rust.json
+          MCPRC_RUST_EVIDENCE_OUT: ${{ github.workspace }}/cross-sdk-evidence/rust.json
           MCPRC_RUST_SDK_COMMIT: ${{ env.MCPRC_RUST_SDK_COMMIT }}
         run: cargo run --manifest-path experiments/multi-sdk-context-transition/rust-client/Cargo.toml
 
@@ -147,17 +147,17 @@ jobs:
             --python-sdk-root "$MCPRC_PYTHON_SDK_ROOT" \
             --typescript-sdk-root "$MCPRC_TYPESCRIPT_SDK_ROOT" \
             --rust-sdk-root "$MCPRC_RUST_SDK_ROOT" \
-            --output "$GITHUB_WORKSPACE/.cross-sdk-evidence/cross-sdk-transition-evidence.json"
+            --output "$GITHUB_WORKSPACE/cross-sdk-evidence/cross-sdk-transition-evidence.json"
           cp experiments/multi-sdk-context-transition/rust-client/Cargo.lock \
-            .cross-sdk-evidence/rust-client-Cargo.lock
-          sha256sum .cross-sdk-evidence/cross-sdk-transition-evidence.json \
-            > .cross-sdk-evidence/cross-sdk-transition-evidence.sha256
+            cross-sdk-evidence/rust-client-Cargo.lock
+          sha256sum cross-sdk-evidence/cross-sdk-transition-evidence.json \
+            > cross-sdk-evidence/cross-sdk-transition-evidence.sha256
 
       - name: Upload source-pinned cross-SDK evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mcp-cross-sdk-transition-${{ github.sha }}
-          path: ${{ github.workspace }}/.cross-sdk-evidence/
+          path: ${{ github.workspace }}/cross-sdk-evidence/
           if-no-files-found: warn
           retention-days: 30
