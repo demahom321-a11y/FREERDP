@@ -14,6 +14,42 @@ From the repository root:
 
     python -m pytest tests/test_false_public_oracle.py -q
 
+## Redis-backed official SDK integration
+
+The branch also includes `RedisResponseCacheStore`, an experimental adapter
+implementing the official Python SDK's `ResponseCacheStore` methods. It keeps
+the SDK responsible for computing the public/private partition key and
+invalidation generation, while Redis provides atomic per-key get/set/delete
+operations shared by separate SDK clients.
+
+The integration test uses two independent `redis.asyncio.Redis` clients
+connected to the same Redis service and exercises the real SDK
+`ClientResponseCache`:
+
+- a deliberately tenant-specific result labelled public is written by tenant A
+  and read by tenant B when `share_public=True`; the variance oracle flags the
+  mismatch;
+- private entries remain isolated even when public sharing is enabled;
+- public entries remain isolated under the SDK's default
+  `share_public=False`;
+- `tools/list_changed` prevents an in-flight stale write from being stored;
+- Redis TTL is set server-side, malformed serialized entries become misses,
+  and `clear()` only deletes keys in the adapter's namespace.
+
+Run locally after starting Redis and installing the pinned test dependencies:
+
+    python -m pip install "mcp==2.4.0" "redis==5.2.1"
+    MCPRC_REDIS_URL=redis://localhost:6379/15 python -m pytest -q tests/integration/test_python_sdk_redis_store.py
+
+The GitHub Actions job starts a disposable Redis 7.4.2 service and runs this
+integration alongside the in-memory SDK adapter tests.
+
+**Security boundary:** this adapter hashes Redis key identities, but cached
+response payloads are stored in Redis in serialized form. Production use must
+configure Redis authentication, TLS, network isolation, appropriate ACLs,
+retention, and monitoring. Never use a client-supplied principal identifier;
+the SDK partition must originate from verified authentication context.
+
 ## Observation model
 
 The harness compares only observations collected in the same bounded comparison round and with the same:
