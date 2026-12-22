@@ -108,7 +108,7 @@ This is stronger than a one-time preflight decision, but it does not make an ext
 
 - SQLite calls are synchronous and short, but they can block the caller while another process holds a write transaction. The async dispatcher performs network I/O outside the SQLite transaction while the renewable dispatch gate remains active.
 - Lease and delivery history is durable and currently has no automatic retention/pruning job. Operators must plan a reviewed retention policy before using this for long-lived, high-volume workloads.
-- The client adapter's middleware API is provisional and remains pinned to MCP Python SDK 2.4.1.
+- The client adapter's middleware API is provisional. The installable optional extra remains on PyPI SDK 2.4.0; CI also runs the adapter against the exact upstream 2.4.1 source tag before its PyPI publication.
 - The delivery dispatcher is a host integration primitive. Its safety depends on a correct protected payload resolver, a truly awaited send callback, reliable local SQLite locking, and recipient-side invocation/epoch validation.
 - This integration does not authenticate OAuth, derive trusted identity claims, revoke a remote token, roll back a server-side effect, or prove that a stale operation did not execute remotely. The example recipient mailbox assumes its invocation ID and epoch were installed by trusted host middleware.
 
