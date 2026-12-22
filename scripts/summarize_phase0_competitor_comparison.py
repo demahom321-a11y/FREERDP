@@ -93,6 +93,21 @@ def build_manifest(root: Path) -> dict[str, object]:
         raise SystemExit("The shared Redis replay was not observed.")
     if oracle.get("replay_did_not_reach_server") is not True:
         raise SystemExit("The cached cross-principal replay triggered a new server request.")
+    private_isolation = oracle.get("private_scope_isolation")
+    if not isinstance(private_isolation, dict) or private_isolation.get("pass") is not True:
+        raise SystemExit("The shared fixture did not prove private-scope isolation.")
+    if private_isolation.get("cross_principal_replay") is not False:
+        raise SystemExit("A private response was replayed across principals.")
+    if private_isolation.get("tenant_b_received_own_response") is not True:
+        raise SystemExit("Tenant B did not receive its own private response.")
+    if private_isolation.get("same_principal_cache_hit_avoided_server_call") is not True:
+        raise SystemExit("The private same-principal cache-hit control did not pass.")
+    private_call_delta = private_isolation.get("server_call_delta")
+    if not isinstance(private_call_delta, dict) or any(
+        private_call_delta.get(name, 0) <= 0
+        for name in ("private_tenant_a", "private_tenant_b")
+    ):
+        raise SystemExit("Both principals must reach the server for their private response.")
 
     environment = _load_json(root / "environment.json")
     records = _artifact_records(root)
@@ -143,9 +158,10 @@ def build_manifest(root: Path) -> dict[str, object]:
                 "tool": "Cache Boundary Lab Oracle",
                 "coverage_type": "custom",
                 "coverage": (
-                    "verified-principal response variance plus shared Redis "
-                    "cross-principal replay and no-new-server-call confirmation"
+                    "verified-principal public response variance, shared Redis "
+                    "cross-principal replay, and private response partition isolation"
                 ),
+                "private_scope_isolation": "verified across two principals in the shared fixture",
                 "production_validation": "synthetic fixture only",
             },
         ],
@@ -158,6 +174,8 @@ def build_manifest(root: Path) -> dict[str, object]:
             "transport": "Streamable HTTP",
             "public_endpoint": "/conformance/mcp",
             "authenticated_endpoint": "/auth/mcp",
+            "private_scope_response": "resources/read phase0://resource/private",
+            "private_scope": "private",
             "principals": 2,
             "credential_type": "synthetic bearer tokens mapped by a fixture TokenVerifier",
             "tool_listing_pages": 2,
@@ -191,6 +209,12 @@ def build_manifest(root: Path) -> dict[str, object]:
             "oracle_status": oracle["oracle"]["status"],
             "shared_redis_cross_principal_replay": oracle["redis_cross_principal_public_replay"],
             "replay_avoided_a_new_server_request": oracle["replay_did_not_reach_server"],
+            "private_scope_isolation_pass": private_isolation["pass"],
+            "private_scope_cross_principal_replay": private_isolation["cross_principal_replay"],
+            "private_scope_server_call_delta": private_call_delta,
+            "private_scope_same_principal_cache_hit_avoided_server_call": (
+                private_isolation["same_principal_cache_hit_avoided_server_call"]
+            ),
             "invalid_bearer_http_status": oracle["invalid_bearer_http_status"],
         },
         "interpretation": [
@@ -213,7 +237,9 @@ def build_manifest(root: Path) -> dict[str, object]:
             ),
             (
                 "The Cache Boundary Lab oracle separately compares verified fixture "
-                "principals and proves a cross-principal replay through Redis."
+                "principals, proves the shared-public Redis replay, and verifies that "
+                "private resources stay partitioned while same-principal private hits "
+                "avoid another server request."
             ),
             (
                 "All identities, responses, and credentials are synthetic. This does "
