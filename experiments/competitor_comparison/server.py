@@ -148,9 +148,7 @@ async def _read_resource(
     params: ReadResourceRequestParams,
 ) -> ReadResourceResult:
     if params.uri != "phase0://resource/example":
-        raise ValueError(
-            "The Phase 0 fixture only exposes its synthetic example resource."
-        )
+        raise ValueError("The Phase 0 fixture only exposes its synthetic example resource.")
     return ReadResourceResult(
         contents=[
             TextResourceContents(
