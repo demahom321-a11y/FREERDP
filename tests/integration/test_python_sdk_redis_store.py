@@ -573,7 +573,7 @@ async def test_redis_store_treats_tampered_public_scope_with_private_result_as_a
 
 
 @pytest.mark.anyio
-async def test_redis_store_preserves_unhinted_legacy_results_in_private_arm(
+async def test_redis_store_preserves_legacy_results_in_private_arm(
     redis_url: str,
 ) -> None:
     client = Redis.from_url(redis_url)
@@ -593,7 +593,7 @@ async def test_redis_store_preserves_unhinted_legacy_results_in_private_arm(
     )
 
     try:
-        assert legacy_value.cache_scope is None
+        assert legacy_value.cache_scope == "private"
         await store.set(
             key,
             CacheEntry(
@@ -605,9 +605,8 @@ async def test_redis_store_preserves_unhinted_legacy_results_in_private_arm(
         loaded = await store.get(key)
         assert loaded is not None
         assert loaded.scope == "private"
-        assert loaded.value.cache_scope is None
+        assert loaded.value.cache_scope == "private"
         assert loaded.value.tools[0].name == "legacy-tool"
     finally:
         await store.clear()
         await client.aclose()
-
