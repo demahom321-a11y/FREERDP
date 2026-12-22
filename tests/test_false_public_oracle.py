@@ -2,8 +2,6 @@ from __future__ import annotations
 
 import json
 
-import pytest
-
 from experiments.false_public_lab import (
     CacheObservation,
     SharedCacheSimulator,
@@ -11,6 +9,8 @@ from experiments.false_public_lab import (
     evaluate_public_variance,
     fingerprint,
 )
+
+import pytest
 
 KEY = b"phase0-local-test-key-material-32-bytes-minimum"
 
