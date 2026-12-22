@@ -20,16 +20,21 @@ The same Python MCP SDK server exposes two endpoints:
   result methods exercised by that scenario: `tools/list`, `prompts/list`,
   `resources/list`, `resources/templates/list`, and `resources/read`.
 - `/auth/mcp`: requires one of two synthetic bearer tokens. Tenant A and
-  tenant B receive different tool catalogs, but both responses deliberately
-  carry `cacheScope=public` and the same valid `ttlMs`. Each catalog has two
-  pages with a consistent `cacheScope`. The same five result methods are
-  registered on this endpoint so native cache-hint checks do not fail with
-  unsupported-method responses.
+  tenant B receive different tool catalogs, but both `tools/list` responses
+  deliberately carry `cacheScope=public` and the same valid `ttlMs`. Each
+  catalog has two pages with a consistent `cacheScope`. Its `resources/read`
+  handler also exposes `phase0://resource/private`, returning tenant-specific
+  content with `cacheScope=private`; the advertised cache hint for that method
+  is private as well. This gives the same authenticated fixture both the
+  deliberately false-public case and a correctly partitioned private control.
+  The same five result methods are registered on this endpoint so native
+  cache-hint checks do not fail with unsupported-method responses.
 
 The fixture's `/_phase0/metrics` endpoint counts server-side tool-list calls,
 allowing the custom oracle to distinguish a Redis cache replay from a new
-server request. Tokens and tenant identities are test-only constants mapped
-through the official Python SDK Bearer middleware.
+server request, including the private-scope isolation check. Tokens and tenant
+identities are test-only constants mapped through the official Python SDK
+Bearer middleware.
 
 ## Pinned native runs
 
@@ -43,7 +48,9 @@ The custom Cache Boundary Lab oracle uses the official Python SDK 2.4.0
 client, the authenticated fixture, and a disposable Redis 7.4.2 service. It
 compares the two direct responses under their verified test subjects, then
 checks whether tenant B receives tenant A's shared public-cache entry without
-a third server call.
+a third server call, and whether a private `resources/read` response is kept in
+each principal's partition. The private control also confirms that a repeat
+read by tenant B is served from tenant B's cache without another server call.
 
 ## Expected interpretation
 
@@ -55,6 +62,9 @@ a third server call.
   `cacheScope`.
 - The custom oracle is expected to report
   `PUBLIC_VARIANCE_DETECTED` and to observe the Redis cross-principal replay.
+- The private control is expected to return each tenant's own
+  `cacheScope=private` resource, record a server call for both principals, and
+  serve tenant B's repeated read from its own cache without another server call.
 - A tool result is not described as "failing" when the tested behavior is
   outside that tool's native scope.
 
@@ -76,5 +86,8 @@ The manifest hashes the visible files included in the uploaded ZIP (excluding `m
 
 This fixture intentionally uses synthetic data and a test TokenVerifier. It
 does not demonstrate a leak in Mistral, OpenAI, Anthropic, Microsoft, MCPJam,
-RugSnare, Conformance, Redis, or the Python SDK. External maintainer validation
-and a third-party controlled deployment remain separate Phase 0 exit gates.
+RugSnare, Conformance, Redis, or the Python SDK. The private-scope assertion is a
+positive control of the pinned SDK behavior, not proof that every client or
+store implementation partitions private responses correctly. External
+maintainer validation and a third-party controlled deployment remain separate
+Phase 0 exit gates.
