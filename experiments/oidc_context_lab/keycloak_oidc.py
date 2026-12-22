@@ -20,7 +20,7 @@ from urllib.request import Request, urlopen
 import anyio
 import jwt
 from jwt import PyJWKClient
-from jwt.exceptions import PyJWTError, PyJWKClientConnectionError, PyJWKClientError
+from jwt.exceptions import PyJWKClientConnectionError, PyJWKClientError, PyJWTError
 from starlette.responses import JSONResponse
 
 from mcp_release_check.context_fence import ContextBinding
