@@ -1,0 +1,105 @@
+name: MCP SQLite TaskStore independent-worker assurance
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - ".github/workflows/sqlite-task-worker-assurance.yml"
+      - "experiments/context-lifecycle-lab/sqlite-task-store.external.ts"
+      - "experiments/context-lifecycle-lab/sqlite-task-store.worker.external.ts"
+      - "experiments/context-lifecycle-lab/tasks-sqlite-worker-assurance.external.test.ts"
+  pull_request:
+    paths:
+      - ".github/workflows/sqlite-task-worker-assurance.yml"
+      - "experiments/context-lifecycle-lab/sqlite-task-store.external.ts"
+      - "experiments/context-lifecycle-lab/sqlite-task-store.worker.external.ts"
+      - "experiments/context-lifecycle-lab/tasks-sqlite-worker-assurance.external.test.ts"
+
+permissions:
+  contents: read
+
+jobs:
+  sqlite-task-store:
+    name: Pinned official Tasks API with independent SQLite workers
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MCPRC_SDK_COMMIT: fae78de4b96fac9a5999e8dbbaf089750e60461f
+      MCPRC_SDK_ROOT: \${{ github.workspace }}/vendor/typescript-sdk
+      MCPRC_SQLITE_TASK_EVIDENCE_OUT: \${{ github.workspace }}/.sqlite-task-evidence/task-store-worker-evidence.json
+
+    steps:
+      - name: Check out MCP Release Check
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out exact official TypeScript SDK source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: modelcontextprotocol/typescript-sdk
+          ref: fae78de4b96fac9a5999e8dbbaf089750e60461f
+          path: vendor/typescript-sdk
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.22.1"
+
+      - name: Install pinned pnpm
+        run: npm install --global pnpm@10.26.1
+
+      - name: Install the pinned upstream SDK workspace
+        working-directory: vendor/typescript-sdk
+        run: pnpm install --frozen-lockfile
+
+      - name: Copy the SQLite TaskStore adapter and worker probes into the upstream test workspace
+        run: |
+          set -euo pipefail
+          mkdir -p vendor/typescript-sdk/packages/server/test/ext/tasks
+          cp experiments/context-lifecycle-lab/sqlite-task-store.external.ts \
+            vendor/typescript-sdk/packages/server/test/ext/tasks/sqlite-task-store.external.ts
+          cp experiments/context-lifecycle-lab/sqlite-task-store.worker.external.ts \
+            vendor/typescript-sdk/packages/server/test/ext/tasks/sqlite-task-store.worker.external.ts
+          cp experiments/context-lifecycle-lab/tasks-sqlite-worker-assurance.external.test.ts \
+            vendor/typescript-sdk/packages/server/test/ext/tasks/sqliteTaskStoreWorkerAssurance.external.test.ts
+
+      - name: Run TaskStore restart and independent-worker probes against the official SDK type contract
+        working-directory: vendor/typescript-sdk
+        run: |
+          set -euo pipefail
+          pnpm --filter @modelcontextprotocol/server test -- \
+            test/ext/tasks/sqliteTaskStoreWorkerAssurance.external.test.ts
+
+      - name: Validate source-pinned evidence
+        run: |
+          set -euo pipefail
+          python - "$MCPRC_SQLITE_TASK_EVIDENCE_OUT" "$MCPRC_SDK_COMMIT" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          path = Path(sys.argv[1])
+          report = json.loads(path.read_text(encoding="utf-8"))
+          if report["status"] != "PASS" or report["test_case_count"] != 3:
+              raise SystemExit("SQLite TaskStore assurance did not pass all three cases.")
+          if report["sdk_commit"] != sys.argv[2]:
+              raise SystemExit("Evidence does not match the pinned official SDK commit.")
+          print(f"SQLite TaskStore status: {report['status']}")
+          print(f"Passing cases: {report['passed_case_count']}/{report['test_case_count']}")
+          print(f"SDK version: {report['sdk_package_version']}")
+          print(f"Node version: {report['node_version']}")
+          PY
+          sha256sum "$MCPRC_SQLITE_TASK_EVIDENCE_OUT" \
+            > "$GITHUB_WORKSPACE/.sqlite-task-evidence/task-store-worker-evidence.sha256"
+
+      - name: Upload source-pinned SQLite worker evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mcp-sqlite-task-worker-assurance-\${{ github.sha }}
+          path: \${{ github.workspace }}/.sqlite-task-evidence/
+          if-no-files-found: warn
+          retention-days: 30
