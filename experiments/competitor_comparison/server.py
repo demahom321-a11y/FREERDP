@@ -17,7 +17,20 @@ from mcp.server import Server, ServerRequestContext
 from mcp.server.auth.provider import AccessToken
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.caching import CacheHint
-from mcp_types import ListToolsResult, PaginatedRequestParams, Tool
+from mcp_types import (
+    ListPromptsResult,
+    ListResourcesResult,
+    ListResourceTemplatesResult,
+    ListToolsResult,
+    PaginatedRequestParams,
+    Prompt,
+    ReadResourceRequestParams,
+    ReadResourceResult,
+    Resource,
+    ResourceTemplate,
+    TextResourceContents,
+    Tool,
+)
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
@@ -78,6 +91,77 @@ async def _public_list_tools(
     return _result("shared-public", params)
 
 
+async def _list_prompts(
+    _ctx: ServerRequestContext[Any],
+    _params: PaginatedRequestParams | None,
+) -> ListPromptsResult:
+    return ListPromptsResult(
+        prompts=[
+            Prompt(
+                name="phase0-prompt",
+                description="Synthetic prompt for the Phase 0 cache fixture.",
+            )
+        ],
+        ttl_ms=30_000,
+        cache_scope="public",
+    )
+
+
+async def _list_resources(
+    _ctx: ServerRequestContext[Any],
+    _params: PaginatedRequestParams | None,
+) -> ListResourcesResult:
+    return ListResourcesResult(
+        resources=[
+            Resource(
+                name="phase0-resource",
+                uri="phase0://resource/example",
+                description="Synthetic resource for the Phase 0 cache fixture.",
+                mime_type="text/plain",
+            )
+        ],
+        ttl_ms=30_000,
+        cache_scope="public",
+    )
+
+
+async def _list_resource_templates(
+    _ctx: ServerRequestContext[Any],
+    _params: PaginatedRequestParams | None,
+) -> ListResourceTemplatesResult:
+    return ListResourceTemplatesResult(
+        resource_templates=[
+            ResourceTemplate(
+                name="phase0-template",
+                uri_template="phase0://resource/{name}",
+                description="Synthetic resource template for the Phase 0 cache fixture.",
+                mime_type="text/plain",
+            )
+        ],
+        ttl_ms=30_000,
+        cache_scope="public",
+    )
+
+
+async def _read_resource(
+    _ctx: ServerRequestContext[Any],
+    params: ReadResourceRequestParams,
+) -> ReadResourceResult:
+    if params.uri != "phase0://resource/example":
+        raise ValueError("The Phase 0 fixture only exposes its synthetic example resource.")
+    return ReadResourceResult(
+        contents=[
+            TextResourceContents(
+                uri=params.uri,
+                mime_type="text/plain",
+                text="Synthetic Phase 0 resource content.",
+            )
+        ],
+        ttl_ms=30_000,
+        cache_scope="public",
+    )
+
+
 async def _authenticated_list_tools(
     ctx: ServerRequestContext[Any],
     params: PaginatedRequestParams | None,
@@ -106,18 +190,30 @@ def _build_app() -> tuple[Starlette, Server, Server]:
     cache_hints = {
         "server/discover": CacheHint(ttl_ms=30_000, scope="public"),
         "tools/list": CacheHint(ttl_ms=30_000, scope="public"),
+        "prompts/list": CacheHint(ttl_ms=30_000, scope="public"),
+        "resources/list": CacheHint(ttl_ms=30_000, scope="public"),
+        "resources/templates/list": CacheHint(ttl_ms=30_000, scope="public"),
+        "resources/read": CacheHint(ttl_ms=30_000, scope="public"),
     }
     public_server = Server(
         "Phase 0 comparison public fixture",
         version="0.1.0",
         cache_hints=cache_hints,
         on_list_tools=_public_list_tools,
+        on_list_prompts=_list_prompts,
+        on_list_resources=_list_resources,
+        on_list_resource_templates=_list_resource_templates,
+        on_read_resource=_read_resource,
     )
     authenticated_server = Server(
         "Phase 0 comparison authenticated fixture",
         version="0.1.0",
         cache_hints=cache_hints,
         on_list_tools=_authenticated_list_tools,
+        on_list_prompts=_list_prompts,
+        on_list_resources=_list_resources,
+        on_list_resource_templates=_list_resource_templates,
+        on_read_resource=_read_resource,
     )
 
     public_app = public_server.streamable_http_app(json_response=True)
