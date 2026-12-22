@@ -1,6 +1,13 @@
 # Changelog
 
-## 0.1.0 - 2026-12-20 (unreleased alpha)
+## 0.1.0a1 - 2026-12-22 (unreleased alpha candidate)
+
+- Added the Phase 0 shared-fixture private-scope control: invariant resource metadata with principal-specific private reads, plus cross-principal Redis isolation evidence.
+- Added a synthetic public-variance and private-isolation comparison harness for MCP Conformance 0.2.0, MCPJam CLI 7.4.0, RugSnare 1.8.0, and the custom Cache Boundary Lab oracle.
+- Hardened the experimental Redis response-cache adapter so a result without an explicit `cacheScope=public` cannot be placed in the shared public arm; added tampered-metadata and legacy-private compatibility tests.
+- Restricted the synthetic comparison MCP server to IPv4/IPv6 loopback addresses and added a negative bind-address test.
+- Hardened the experimental Context Epoch Fence against re-entrant context transitions during a commit callback, including nested-commit regression coverage.
+- Added independently sourced MCP cache-lifecycle use-case analysis for Mistral Vibe and DeerFlow, and documented the consent-first external-capture alternative.
 
 - Added offline import of complete multi-page tools/list wire captures with request/response correlation, cursor-chain validation, duplicate-tool detection, bounded bundle loading, and per-page SHA-256 evidence.
 - Added an experimental Context Transition Assurance evidence verifier and a source-pinned TypeScript SDK reconnect/cache-generation probe with an eight-case matrix and two controls.
