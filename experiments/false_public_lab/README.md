@@ -1,12 +1,12 @@
 # False-public response-cache proof of concept
 
-**Status: Phase 0 local-only PoC.** This experiment checks whether a response labelled cacheScope=public is interchangeable across two or more verified authorization contexts for the same server, protocol revision, method, request parameters, and cursor.
+**Status: Phase 0 controlled integration PoC.** This experiment checks whether a response labelled cacheScope=public is interchangeable across two or more verified authorization contexts for the same server, protocol revision, method, request parameters, and cursor. It now includes an end-to-end local Streamable HTTP MCP server/client setup with Bearer authentication middleware and a shared Redis store.
 
 ## Why this test is required
 
 Under SEP-2549, public permits a shared cache or gateway to store and serve a result to any user; private restricts sharing to the requesting user's authorization context. The server is making a classification assertion. cacheScope is not an access-control mechanism.
 
-A server that labels per-principal data as public can therefore cause a shared cache to return one principal's response to another. The PoC uses two synthetic tenants and a deliberately mislabelled response to demonstrate that cache-key behavior.
+A server that labels per-principal data as public can therefore cause a shared cache to return one principal's response to another. The PoC uses two synthetic tenants and a deliberately mislabelled response to demonstrate that cache-key behavior. The HTTP integration reads each principal from the SDK-authenticated request context after the test TokenVerifier maps a fixture Bearer token to its subject. The tenant identity is not read from MCP request parameters.
 
 ## Run
 
@@ -44,6 +44,39 @@ Run locally after starting Redis and installing the pinned test dependencies:
 The GitHub Actions job starts a disposable Redis 7.4.2 service and runs this
 integration alongside the in-memory SDK adapter tests.
 
+## Authenticated Streamable HTTP end-to-end test
+
+The Redis suite includes
+`test_real_http_clients_with_verified_bearer_subjects_share_public_redis_entry`.
+It creates a real low-level Python MCP SDK `Server` and exposes it through
+`Server.streamable_http_app` using the official Bearer authentication
+middleware. A test `TokenVerifier` maps two fixture tokens to distinct
+subjects; the server's `tools/list` handler reads the subject from the
+authenticated request context and returns different tenant-specific tool
+catalogs, both incorrectly marked public.
+
+Two independent official SDK `Client` instances use separate HTTP clients,
+separate Redis connections, different fixed partitions, the same server
+identity, and `share_public=True`:
+
+1. Client A fetches tenant A's tools and writes the public result to Redis.
+2. Client B bypasses the cache once and fetches its own different tools.
+3. The Oracle compares the two server responses under their authenticated
+   test subjects and reports `PUBLIC_VARIANCE_DETECTED`.
+4. Client B performs a normal lookup and receives tenant A's cached tools from
+   Redis. The server handler is not called a third time.
+
+This proves the false-public cache-hit mechanism through the actual SDK
+Streamable HTTP client/server and Redis adapter. The test identities and data
+are synthetic, and the verifier is a test verifier rather than a production
+IdP or JWT-signature verifier.
+
+Run locally after starting Redis and installing the pinned test dependencies:
+
+    python -m pip install "mcp==2.4.0" "redis==5.2.1" "httpx2"
+    MCPRC_REDIS_URL=redis://localhost:6379/15 python -m pytest -q tests/integration/test_python_sdk_redis_store.py
+
+
 **Security boundary:** this adapter hashes Redis key identities, but cached
 response payloads are stored in Redis in serialized form. Production use must
 configure Redis authentication, TLS, network isolation, appropriate ACLs,
@@ -52,8 +85,8 @@ the SDK partition must originate from verified authentication context.
 
 ## Known distributed-invalidation limitation
 
-The Redis integration also characterizes an important limit in the pinned SDK
-2.4.0 coordinator. Its stale-write generation map is held by each
+The Redis integration also characterizes a documented limit in the
+pinned SDK 2.4.0 coordinator. Its stale-write generation map is held by each
 ClientResponseCache instance, not by the shared ResponseCacheStore. A
 notification received by client B deletes the shared Redis key, but it does not
 advance client A's local generation. If A has a tools/list fetch in flight, A
@@ -62,14 +95,15 @@ shared public key.
 
 The integration test
 `test_notification_on_one_client_does_not_fence_another_clients_inflight_write`
-records this behavior deliberately. It is not marked as a security finding:
-it demonstrates that per-operation Redis atomicity does not provide
-cross-client generation fencing. A distributed fix needs a protocol that
-carries a generation/version token through capture, invalidation, and
-conditional write (or an equivalent shared coordination mechanism). The
-current ResponseCacheStore get/set/delete contract does not expose that token,
-so this adapter cannot guarantee cross-process stale-write prevention by
-itself.
+reproduces this behavior. It is **not a newly discovered SDK vulnerability**:
+the official SDK v2.4.0 cache guide explicitly documents the co-tenant race as
+an accepted shared-store window bounded by the TTL cap. See
+[the pinned SDK documentation, lines 99-112](https://github.com/modelcontextprotocol/python-sdk/blob/v2.4.0/docs/client/caching.md#L99-L112).
+The test makes the documented behavior reproducible against a real Redis
+service. A stronger cross-process fence would require a protocol that carries
+a generation/version token through capture, invalidation, and conditional write
+(or an equivalent shared coordination mechanism); the current
+ResponseCacheStore CRUD contract does not expose that token.
 
 
 ## Observation model
@@ -107,8 +141,8 @@ A variance finding is not automatically a production data-leak finding. It estab
 
 ## What this does not prove
 
-- It does not scan or connect to a real MCP server.
-- It does not authenticate JWTs or derive a trusted principal. The caller must receive the principal from verified host middleware.
+- It does not scan or connect to an externally operated or production MCP server. The integration does connect to a local MCP server implemented by the official Python SDK over Streamable HTTP.
+- The HTTP test exercises the official Bearer middleware and a test TokenVerifier that maps opaque fixture tokens to subjects. It does not validate production JWT signatures or integrate with an external identity provider. The Oracle API expects its principal identity from trusted, already-verified host middleware.
 - It does not prove any named product is vulnerable.
 - It does not measure ecosystem prevalence or false-positive rates.
 - It does not replace full end-to-end testing against a production-like gateway and SDK.
