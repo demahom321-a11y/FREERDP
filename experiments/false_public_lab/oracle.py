@@ -212,9 +212,9 @@ def evaluate_public_variance(observations: list[CacheObservation]) -> dict[str, 
             "limitations": ["No observations were supplied."],
         }
 
-    grouped: dict[
-        tuple[str, str, str, str, str, str | None], list[CacheObservation]
-    ] = defaultdict(list)
+    grouped: dict[tuple[str, str, str, str, str, str | None], list[CacheObservation]] = defaultdict(
+        list
+    )
     for observation in observations:
         if not isinstance(observation, CacheObservation):
             raise TypeError("observations must contain CacheObservation values")
@@ -298,9 +298,7 @@ def evaluate_public_variance(observations: list[CacheObservation]) -> dict[str, 
                 }
             )
 
-    public_variance = any(
-        item["kind"] == "PUBLIC_RESPONSE_VARIANCE" for item in findings
-    )
+    public_variance = any(item["kind"] == "PUBLIC_RESPONSE_VARIANCE" for item in findings)
     scope_problem = any(
         item["kind"] in {"SCOPE_DISAGREEMENT", "PAGINATION_SCOPE_INCONSISTENCY"}
         for item in findings
@@ -322,9 +320,7 @@ def evaluate_public_variance(observations: list[CacheObservation]) -> dict[str, 
             "observations": len(observations),
             "comparable_groups": comparable_groups,
             "cross_principal_groups": cross_principal_groups,
-            "variant_groups": sum(
-                item["kind"] == "PUBLIC_RESPONSE_VARIANCE" for item in findings
-            ),
+            "variant_groups": sum(item["kind"] == "PUBLIC_RESPONSE_VARIANCE" for item in findings),
         },
         "findings": findings,
         "limitations": [
