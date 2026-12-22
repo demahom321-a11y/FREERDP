@@ -112,7 +112,7 @@ class AuthorizationContext:
             if isinstance(revision, str) and not revision.strip():
                 raise ValueError("policy_revision must be a non-empty string or None")
 
-    def canonical_document(self, dimensions: tuple[str, ...]) -> dict[str, object]:
+    def _canonical_document(self, dimensions: tuple[str, ...]) -> dict[str, object]:
         """Return only selected, normalized dimensions; never includes credentials."""
         return {
             "format": "mcp-release-check/authorization-context/v1",
@@ -212,5 +212,5 @@ class ContextEquivalenceOracle:
         return context_fingerprint(
             secret,
             "authorization_context",
-            context.canonical_document(self.policy.dimensions),
+            context._canonical_document(self.policy.dimensions),
         )
