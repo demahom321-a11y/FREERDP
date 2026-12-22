@@ -8,7 +8,6 @@ DeerFlow deployment.
 from __future__ import annotations
 
 import asyncio
-import threading
 import time
 
 import pytest
