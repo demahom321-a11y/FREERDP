@@ -476,4 +476,3 @@ async def test_real_http_clients_with_verified_bearer_subjects_share_public_redi
         await writer_store.clear()
         await reader_store.clear()
         await _close(writer_client, reader_client)
-
