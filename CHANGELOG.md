@@ -9,6 +9,8 @@
 - Added an experimental SQLite-backed same-host multi-process Epoch authority and an opaque-reference delivery-intent queue with stale-epoch discard, ambiguous-dispatch suppression, and conservative stuck-dispatch reconciliation to `unknown`.
 - Added a Streamable HTTP integration lane for stale in-flight response suppression, atomically ordered request-dispatch permits, MRTR callback transitions, cache bypass prevention, and blind mutating-retry suppression.
 - Added an async ContextBoundDeliveryDispatcher with a renewable per-fence dispatch gate that blocks context transitions during awaited result sends and classifies lease-loss or ambiguous sends as unknown.
+- Added `InvocationEpochMailbox`, a bounded process-local recipient mailbox that validates invocation ID and epoch against the durable SQLite delivery record at publication and consumption, with a Starlette ASGI integration test.
+- Updated the exact optional Python adapter pin to official MCP SDK 2.4.1 and the TypeScript cache probe to the exact SDK 2.6.0 release-tag commit.
 - Expanded the project documentation with an explicit repository-provenance timeline, separate offline and network-capable component boundaries, experimental delivery guarantees, and clearer security and claim-integrity policies.
 - Updated contributor guidance, citation metadata, package description, and roadmap status to match the current alpha implementation without implying prior MCP development or production adoption.
 
