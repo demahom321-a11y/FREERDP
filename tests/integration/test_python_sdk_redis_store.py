@@ -513,6 +513,7 @@ async def test_redis_store_does_not_persist_entries_without_freshness_expiry(
         await store.clear()
         await client.aclose()
 
+
 @pytest.mark.anyio
 async def test_redis_store_rejects_promoting_a_private_result_to_the_public_arm(
     redis_url: str,
