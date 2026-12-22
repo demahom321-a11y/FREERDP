@@ -11,7 +11,7 @@ from mcp.client.caching import (  # noqa: E402
     ClientResponseCache,
     InMemoryResponseCacheStore,
 )
-from mcp_types import ListToolsResult  # noqa: E402
+from mcp_types import ListToolsResult, ToolListChangedNotification  # noqa: E402
 
 from experiments.false_public_lab.oracle import evaluate_public_variance  # noqa: E402
 from experiments.false_public_lab.python_sdk_adapter import (  # noqa: E402
@@ -170,3 +170,16 @@ async def test_real_sdk_zero_ttl_result_is_not_stored() -> None:
     await cache.write("tools/list", "", result, generation, "use")
 
     assert await cache.read("tools/list", "") is None
+
+@pytest.mark.anyio
+async def test_real_sdk_notification_invalidation_blocks_an_in_flight_stale_write() -> None:
+    store = InMemoryResponseCacheStore()
+    cache = _client_cache(store, principal="verified-tenant-a", share_public=True)
+    stale_result = _list_result("stale-tool")
+
+    generation = cache.capture("tools/list", "")
+    await cache.evict_for_notification(ToolListChangedNotification())
+    await cache.write("tools/list", "", stale_result, generation, "use")
+
+    assert await cache.read("tools/list", "") is None
+
