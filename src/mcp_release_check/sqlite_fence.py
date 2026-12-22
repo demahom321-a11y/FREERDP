@@ -1199,7 +1199,7 @@ class SQLiteContextEpochFence(ContextEpochFence):
             gate = self._active_dispatch_gate(connection, now=time.time())
             if (
                 gate is None
-                or gate["delivery_id"] is None
+                or gate["delivery_id"] != row["delivery_id"]
                 or gate["worker_id"] != row["worker_id"]
                 or gate["claim_token"] != row["claim_token"]
             ):
