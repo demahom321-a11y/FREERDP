@@ -65,14 +65,9 @@ function authInfo(context: TrustedContextFixture, clientId = 'shared-mcp-client'
  * This is the host's principal projection, not token verification.
  * It binds task access to the exact trusted authorization context, including
  * issuer, audience, tenant, effective scopes and a monotonic policy epoch.
- * Only a digest is passed to the SDK store; raw claims and credentials are not.
+ * Only a keyed digest is passed to the SDK store; raw claims and credentials are not.
  */
-function contextPrincipal(ctx: ServerContext): string {
-    const identity = ctx.http?.authInfo;
-    if (identity === undefined) {
-        throw new ProtocolError(ProtocolErrorCode.InvalidParams, 'An authenticated task context is required');
-    }
-
+function principalForAuthInfo(identity: AuthInfo): string {
     const extra = identity.extra ?? {};
     const issuer = extra['iss'];
     const subject = extra['sub'];
@@ -105,6 +100,14 @@ function contextPrincipal(ctx: ServerContext): string {
         policyEpoch
     ]);
     return createHmac('sha256', TEST_CONTEXT_HMAC_KEY).update(canonical, 'utf8').digest('hex');
+}
+
+function contextPrincipal(ctx: ServerContext): string {
+    const identity = ctx.http?.authInfo;
+    if (identity === undefined) {
+        throw new ProtocolError(ProtocolErrorCode.InvalidParams, 'An authenticated task context is required');
+    }
+    return principalForAuthInfo(identity);
 }
 
 const makeRequest = (method: string, params: Record<string, unknown>): JSONRPCRequest => ({
@@ -197,6 +200,15 @@ describe('TasksExtension context lifecycle assurance', () => {
         expect(foreignGet.error).toMatchObject({ code: ProtocolErrorCode.InvalidParams, message: 'Task not found' });
         expect(foreignUpdate.error).toEqual(foreignGet.error);
         expect(foreignCancel.error).toEqual(foreignGet.error);
+
+        // The rejected caller-side cancel does not stop a running worker by
+        // itself. A trusted host lifecycle coordinator must revoke it with
+        // the original server-retained principal (or its own AbortController).
+        const execution = store.handle(taskId);
+        expect(execution.signal.aborted).toBe(false);
+        const ownerPrincipal = principalForAuthInfo(authInfo(contextA));
+        expect(await store.cancel(taskId, { principal: ownerPrincipal })).toBe(true);
+        expect(execution.signal.aborted).toBe(true);
 
         // Mutate one binding dimension at a time. Each must produce the same
         // non-enumerating denial, including changes to only issuer, subject,
