@@ -111,11 +111,11 @@ This distinction is essential:
 
 ## Reference implementation limits
 
-- The implementation is in-memory and process-local. threading.RLock gives a linearization point only within this process.
-- It does not provide a durable epoch, cross-process compare-and-swap, or multi-region consistency. A multi-worker host needs a shared transactional fence/epoch store and an invocation mailbox that uses the same authority.
+- The base `ContextEpochFence` implementation is in-memory and process-local. `threading.RLock` gives a linearization point only within that process. The optional `SQLiteContextEpochFence` provides a separate same-host, multi-process authority with durable leases and delivery intents; it is documented separately.
+- The in-memory base class does not provide a durable epoch or cross-process compare-and-swap. The experimental SQLite subclass provides same-host multi-process serialization only; it is not a multi-host or multi-region authority. See [SQLite Context Epoch Authority](sqlite-context-fence.md).
 - It does not verify tokens, derive fingerprints, authorize tools, cancel the remote request, roll back remote effects, or prove that a stale value was visible to another principal.
 - commit_if_current accepts only synchronous, fast local callbacks. Never put network I/O, arbitrary user callbacks, or an await inside that critical section.
-- A context transition may happen after a result is safely enqueued. The delivery consumer must still bind the queued item to the lease/context and re-check before rendering or exposing it.
+- A context transition may happen after a result is safely enqueued. The optional `ContextBoundDeliveryDispatcher` holds and renews a per-fence gate while its awaited send callback is active, and a transition fails fast while that gate is valid. The callback must not detach the transport write. The final recipient/mailbox must still validate invocation ID and epoch before rendering or exposing the result; a framework-specific recipient gate is not included.
 - Restart invalidates leases from the old in-memory fence instance. Durable restart recovery is not implemented.
 
 ## Tests
@@ -126,4 +126,4 @@ pytest tests/test_context_fence.py
 
 The tests cover all four binding dimensions, same-binding no-op, A → B → A, unknown/finished/cross-fence leases, duplicate pending IDs, raw-token rejection, invalid release boundaries, stale callback suppression, and the commit/transition race.
 
-This module is a reference model for adapter design. It does not alter the existing MCP snapshot-comparison verdict and is not yet connected to a live MCP client or cache.
+This module remains a reference model for adapter design. The optional Python SDK adapter and SQLite delivery dispatcher are separately scoped experimental integrations; neither changes the existing MCP snapshot-comparison verdict. Their provisional SDK, same-host deployment, and recipient-side limitations are documented in the adapter and SQLite guides.

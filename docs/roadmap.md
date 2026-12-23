@@ -25,15 +25,19 @@ MCP Release Check is an early Alpha. This roadmap is an engineering plan, not a 
 - [x] Define a bounded context-transition evidence bundle and offline verifier.
 - [x] Add an eight-case TypeScript SDK reconnect/cache-generation probe with fresh-write and explicit-invalidation controls.
 - [ ] Reproduce the behavior through an end-to-end Streamable HTTP client connection.
-- [ ] Add a Python SDK adapter using the documented cache partition and invalidation interfaces.
-- [ ] Test semantic authorization-context transitions (issuer, tenant, effective permissions and policy version) without storing tokens or raw claims.
+- [x] Add an optional Python SDK adapter pinned to MCP SDK 2.4.0; disable SDK cache while middleware is the enforcement point.
+- [x] Bind host-supplied HMAC context fingerprints into each in-flight operation lease; keep token parsing and policy derivation outside the adapter.
 - [ ] Compare results with official SDK regression coverage and upstream maintainer feedback before claiming a general security issue.
 
 This lane is experimental and does not change the existing snapshot comparator's release verdict. Coordinator-level cache observations are not automatically classified as cross-principal disclosure.
 - [x] Add an in-memory Context Epoch Fence reference model for authorization, server, protocol, and tool-catalog transitions; test ABA, stale cache/delivery release, and atomic local commit.
-- [ ] Add a durable, multi-worker fence authority and invocation-bound delivery queue.
-- [ ] Integrate with a real MCP client adapter and prove that authorization transitions fence in-flight responses through the transport boundary.
-- [ ] Define safe stale-result handling for mutating tools (unknown outcome, no blind retry, reconciliation).
+- [x] Add a durable same-host multi-process SQLite fence authority and opaque-reference delivery-intent queue.
+- [x] Add an experimental `ContextBoundDeliveryDispatcher` that consumes the durable queue, renews a per-fence gate during awaited sends, blocks concurrent context transitions, and classifies ambiguous sends as `unknown`.
+- [ ] Integrate the dispatcher into a concrete host framework and enforce invocation ID plus epoch at the final recipient/mailbox result-exposure boundary.
+- [ ] Add a multi-host fence authority backed by a service with documented linearizable transactions.
+- [x] Add a pinned Python SDK client adapter and local Streamable HTTP integration tests for pre-dispatch and in-flight response fencing.
+- [ ] Validate the provisional SDK middleware integration against independent SDK releases and a real authorization provider.
+- [x] Treat stale mutating outcomes as unknown and block a second ambiguous send; require caller reconciliation, never blind retry.
 
 The pinned SDK coordinator probe runs as a required CI job alongside the Python matrix and Inspector end-to-end checks.
 

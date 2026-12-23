@@ -1,12 +1,14 @@
 # MCP Release Check
 
-**Evidence-aware compatibility assurance for Model Context Protocol releases.**
+**Evidence-aware MCP release compatibility and client context-transition research.**
 
-MCP Release Check compares two saved MCP tool-catalog snapshots and answers two questions: are the captures comparable, and is there concrete evidence that an identified consumer breaks?
+MCP Release Check is a research-driven open-source engineering project investigating how MCP tool contracts and client-side context changes can be assessed with reproducible evidence. It combines an offline release-comparison tool with separately scoped experimental probes, a Python client adapter, and context-fencing/delivery primitives. Each lane publishes its own evidence boundary; a passing local experiment is not presented as production security proof.
+
+The core comparator compares two saved MCP tool-catalog snapshots and asks whether the captures are comparable and whether concrete evidence shows that an identified consumer breaks.
 
 It is not a generic manifest linter, live MCP scanner, or protocol conformance suite.
 
-> **Status: early alpha (0.1.0).** The snapshot format and findings are experimental and may change before 1.0. The repository was transparently repurposed on 2026-12-20 from an unrelated minimal RDP workflow. Earlier Git history is retained for provenance only and is not evidence of earlier MCP development or adoption.
+> **Status: early alpha (0.1.0, unreleased).** The repository dates to 2025-11-16 and retains an earlier, separate engineering baseline: a small RDP-oriented workflow under the former FREERDP identity. That work shared the practical, systems-oriented character of this project, but it was not an MCP implementation. On 2026-12-20, the repository was deliberately refocused into the present research and engineering project. The retained history documents the repository's technical lineage, not earlier MCP Release Check development, research findings, releases, users, or adoption. See [Project history](docs/project-history.md).
 
 ## Why this exists
 
@@ -100,6 +102,16 @@ The lab now includes a small reference model for in-flight result fencing. An op
 
 This builds on, rather than replaces, existing context-partitioning work in the Microsoft MCP caching tutorial and token-change handling in the TypeScript SDK. The module is not an OAuth validator, network proxy, distributed lock, rollback mechanism, or proof of a new vulnerability. See [Context Epoch Fence design, API and limits](docs/context-epoch-fence.md).
 
+## Experimental same-host multi-process fencing
+
+An optional SQLite backend persists Context Epoch Fence state across workers on one host and provides a durable queue of context-bound delivery intents. The separate `ContextBoundDeliveryDispatcher` can drain that queue while holding and renewing a per-fence dispatch gate for the full awaited send; context transitions fail fast while the gate is active, and ambiguous or expired sends become `unknown`, never replayed automatically. The host must provide a protected payload resolver and an awaited send callback that completes only after the actual transport write. This dispatcher is not automatically wired into `ContextFencedMCPClient`, is not a multi-host authority, and does not prove that the final recipient enforces invocation/epoch identity. See the [SQLite Context Epoch Authority guide](docs/sqlite-context-fence.md) for its deployment limits and delivery ordering semantics.
+
+## Experimental Python client adapter
+
+An optional `mcp-adapter` extra pins the official MCP Python SDK 2.4.0 and adds a `ContextFencedMCPClient` for `tools/call` and `tools/list`. It disables the SDK response cache, retains one epoch lease across MRTR continuations, fences configured sampling/elicitation/roots callbacks, and blocks blind mutating or unknown retries. A bounded `list_tools_pages` helper validates cursor chains and duplicate tool names.
+
+The adapter supports both the process-local in-memory fence and an experimental SQLite epoch authority for multiple processes on one host. The separate `ContextBoundDeliveryDispatcher` can explicitly consume the SQLite delivery-intent queue when a host supplies the protected result resolver and awaited transport callback; it is not automatically wired into `ContextFencedMCPClient`. This is a research integration against the SDK's provisional middleware API, not a production policy gateway or multi-host fence. It does not validate OAuth credentials, prove a remote operation was rolled back, or guarantee that a server's catalog remained immutable across pages. See the [Python client adapter guide](docs/python-client-adapter.md) for the threat model, setup, and limits.
+
 ## Consumer profiles
 
 A consumer profile can identify required tools and provide concrete input examples:
@@ -122,13 +134,14 @@ The composite Action emits JSON and SARIF. The default `fail-on: INDETERMINATE` 
 
 ## Safety and scope boundaries
 
-- The comparison engine and importer read local files only.
-- No server connections, tool invocations, command execution or automatic network requests.
+- The core comparator and saved-capture importer read local files only. They do not connect to servers, invoke tools, execute commands, or make automatic network requests.
+- The optional Python SDK adapter is network-capable through the host-configured MCP client; it is separately version-pinned and experimentally scoped. See [the adapter guide](docs/python-client-adapter.md).
+- The optional delivery dispatcher sends through a host-supplied callback; its behavior depends on the host's protected result store, transport, and recipient-side invocation/epoch checks.
 - JSON Schema Draft 2020-12 validation through the established jsonschema library.
 - External $ref and $dynamicRef retrieval is rejected; local references must resolve.
 - JSON inputs are bounded by size and nesting; schema nodes, tools, dependencies and examples have explicit count limits.
 - Duplicate JSON keys, non-standard constants and non-finite numbers are rejected.
-- No credentials, secrets or telemetry.
+- The core analysis path does not collect credentials, secrets, or telemetry. Host integrations remain responsible for their own data handling.
 - Output-schema changes are declaration changes, not runtime-output failures.
 - This is not the official MCP conformance suite and does not establish runtime behavior.
 
@@ -145,11 +158,11 @@ The composite Action emits JSON and SARIF. The default `fail-on: INDETERMINATE` 
 
 The CI matrix validates Python 3.11–3.15, runs tests, builds wheel/sdist, checks distribution metadata and installs the built wheel. A separate workflow smoke-tests the composite GitHub Action.
 
-The project has a passing controlled Inspector E2E test and a pinned mcpward 1.3.0 behavioral comparison on a deterministic local fixture. It still requires a public-server capture, independent maintainer reproduction and broader accuracy evidence before any 1.0 or superiority claim. No external adoption is claimed. See [Architecture](docs/architecture.md), [Protocol context](docs/protocol-context.md), [Rule catalog](docs/rule-catalog.md), [Competitive landscape](docs/competitive-landscape.md), [Benchmark protocol](docs/benchmark-protocol.md), [Roadmap](docs/roadmap.md), [Release checklist](docs/release-checklist.md), and [Code of Conduct](CODE_OF_CONDUCT.md).
+The project has a passing controlled Inspector E2E test and a pinned mcpward 1.3.0 behavioral comparison on a deterministic local fixture. It still requires a public-server capture, independent maintainer reproduction and broader accuracy evidence before any 1.0 or superiority claim. No external adoption is claimed. See [Architecture](docs/architecture.md), [Project history](docs/project-history.md), [Protocol context](docs/protocol-context.md), [Rule catalog](docs/rule-catalog.md), [Competitive landscape](docs/competitive-landscape.md), [Benchmark protocol](docs/benchmark-protocol.md), [Roadmap](docs/roadmap.md), [Release checklist](docs/release-checklist.md), [Security Policy](SECURITY.md), [Governance](GOVERNANCE.md), and [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Project history
 
-The repository was previously named FREERDP and contained a minimal, unrelated RDP workflow. It was repurposed transparently on 2026-12-20. The preserved Git history does not represent earlier MCP Release Check development, users or adoption.
+The repository's earlier life was a separate, small RDP-oriented workflow and engineering effort under the FREERDP identity. That earlier work had a comparable hands-on, systems-oriented engineering focus, which provides continuity in the repository's practical approach to building and validating software. Its RDP implementation and problem domain were distinct, and it did not provide MCP functionality or form the code base for the current MCP components. On 2026-12-20, the repository was intentionally redirected into this research-led MCP compatibility and context-transition project. The repository creation date and older commits must not be read as the start date of the current project or as evidence of prior MCP releases, findings, users, or adoption. The full timeline and claim boundaries are recorded in [docs/project-history.md](docs/project-history.md).
 
 ## License
 
