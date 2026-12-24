@@ -13,6 +13,7 @@ The repository was transparently repurposed on 2026-12-20 from an unrelated mini
 - [What it does](#what-it-does)
 - [Verdicts](#verdicts)
 - [Installation](#installation-and-quick-start)
+- [First review walkthrough](#first-review-walkthrough)
 - [Importing MCP Inspector captures](#import-a-saved-mcp-inspector-capture)
 - [Consumer profiles](#consumer-profiles)
 - [GitHub Action](#github-action)
@@ -195,6 +196,7 @@ See [Architecture](docs/architecture.md), [Protocol context](docs/protocol-conte
 | Document | Purpose |
 |---|---|
 | [Architecture](docs/architecture.md) | Data flow, evidence model, trust boundaries, and verdict semantics |
+| [First review walkthrough](docs/first-review.md) | Run and interpret the included synthetic comparison |
 | [Inspector import guide](docs/inspector-import.md) | Capture and import saved Inspector output |
 | [GitHub Action guide](docs/github-action.md) | Configure CI reporting and failure behavior |
 | [Protocol context](docs/protocol-context.md) | Protocol-era and capture-context assumptions |
