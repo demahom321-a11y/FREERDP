@@ -20,6 +20,7 @@ The repository was transparently repurposed on 2026-12-20 from an unrelated mini
 - [Limitations](#limitations-and-evidence-boundaries)
 - [Development](#development)
 - [Project status](#project-status-and-release-gates)
+- [Customer discovery](#customer-discovery)
 - [Documentation](#documentation)
 - [Contributing and support](#contributing-and-support)
 - [License](#license)
@@ -202,6 +203,7 @@ See [Architecture](docs/architecture.md), [Protocol context](docs/protocol-conte
 | [Benchmark protocol](docs/benchmark-protocol.md) | Controlled comparison method and limits |
 | [Roadmap](docs/roadmap.md) | Planned work and 1.0 release gates |
 | [Release checklist](docs/release-checklist.md) | Publication and validation controls |
+| [Customer discovery](docs/customer-discovery.md) | Problem interviews, pilot scope, and market-validation criteria |
 
 ## Contributing and support
 
