@@ -20,6 +20,7 @@ The repository was transparently repurposed on 2026-12-20 from an unrelated mini
 - [Limitations](#limitations-and-evidence-boundaries)
 - [Development](#development)
 - [Project status](#project-status-and-release-gates)
+- [FAQ](#faq)
 - [Documentation](#documentation)
 - [Contributing and support](#contributing-and-support)
 - [License](#license)
@@ -189,6 +190,10 @@ The CI matrix validates Python 3.11–3.15, runs tests, builds wheel/sdist distr
 The project has a passing controlled Inspector E2E test and a pinned mcpward 1.3.0 behavioral comparison on a deterministic local fixture. It still requires a public-server capture, independent maintainer reproduction, and broader accuracy evidence before any 1.0 or superiority claim. No external adoption is claimed.
 
 See [Architecture](docs/architecture.md), [Protocol context](docs/protocol-context.md), [Rule catalog](docs/rule-catalog.md), [Competitive landscape](docs/competitive-landscape.md), [Benchmark protocol](docs/benchmark-protocol.md), [Roadmap](docs/roadmap.md), and [Release checklist](docs/release-checklist.md).
+
+## FAQ
+
+See the [Frequently asked questions](docs/faq.md) for verdict interpretation, scope boundaries, supported workflows, privacy, and troubleshooting guidance.
 
 ## Documentation
 

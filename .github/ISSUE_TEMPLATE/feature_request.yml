@@ -1,26 +1,51 @@
 name: Feature request
-description: Suggest an improvement or new analysis rule.
+description: Propose an improvement grounded in a concrete user workflow.
 title: "[Feature]: "
 labels: ["enhancement"]
 body:
-  - type: textarea
-    id: problem
+  - type: markdown
     attributes:
-      label: Problem
-      description: What problem would this solve?
+      value: "A request is a proposal, not a commitment. Avoid including private customer data or undisclosed security vulnerabilities."
+  - type: textarea
+    id: user
+    attributes:
+      label: User and workflow
+      description: Who encounters this, and at what point in an MCP release or compatibility-review workflow?
+      placeholder: "As a maintainer of ... when I ..."
     validations:
       required: true
   - type: textarea
+    id: problem
+    attributes:
+      label: Concrete problem
+      description: Describe a recent example and its impact. Distinguish observed facts from assumptions.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence and reproducibility
+      description: Provide a sanitized example, synthetic snapshots, or a link to public documentation supporting the use case.
+    validations:
+      required: false
+  - type: textarea
     id: proposal
     attributes:
-      label: Proposed solution
-      description: Describe the behavior you would like.
+      label: Proposed behavior
+      description: What should the project do, and what should it explicitly not do?
     validations:
       required: true
   - type: textarea
     id: alternatives
     attributes:
-      label: Alternatives considered
-      description: What other approaches did you consider?
+      label: Existing tools and alternatives
+      description: How do you solve this today? Why are current tools or workflows insufficient?
     validations:
-      required: false
+      required: true
+  - type: textarea
+    id: boundaries
+    attributes:
+      label: Scope and evidence boundaries
+      description: Could this require live server access, credentials, runtime execution, external services, or a change to verdict semantics?
+    validations:
+      required: true

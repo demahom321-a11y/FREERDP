@@ -5,7 +5,36 @@ labels: ["bug"]
 body:
   - type: markdown
     attributes:
-      value: "Please do not include credentials, private manifests, or sensitive production data."
+      value: "Use synthetic or sanitized examples only. Do not include credentials, tokens, cookies, private manifests, or sensitive production data. Do not report undisclosed security vulnerabilities here; follow SECURITY.md."
+  - type: input
+    id: version
+    attributes:
+      label: MCP Release Check version or commit
+      placeholder: "e.g. 0.1.0 or a commit SHA"
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      placeholder: "e.g. 3.12.8"
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Operating system
+      placeholder: "e.g. Windows 11, Ubuntu 24.04, macOS 15"
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command and relevant output
+      description: Include the exact command and sanitized output. Remove secrets and private data.
+      render: shell
+    validations:
+      required: true
   - type: textarea
     id: expected
     attributes:
@@ -23,14 +52,14 @@ body:
   - type: textarea
     id: reproduction
     attributes:
-      label: Reproduction steps
-      description: Provide a minimal example using synthetic data.
+      label: Minimal reproduction
+      description: Provide the smallest synthetic input files or steps that reproduce the issue.
     validations:
       required: true
-  - type: input
-    id: version
+  - type: textarea
+    id: scope
     attributes:
-      label: Version
-      placeholder: "e.g. 0.1.0"
+      label: Relevant report finding or verdict
+      description: If applicable, include the finding ID, verdict, and sanitized next_evidence entry.
     validations:
       required: false
